@@ -1,7 +1,6 @@
 SUBSYSTEM_DEF(achievements)
 	name = "Achievements"
-	flags = SS_NO_FIRE
-	init_order = INIT_ORDER_ACHIEVEMENTS
+	ss_flags = SS_NO_FIRE
 	var/achievements_enabled = FALSE
 
 	///List of achievements
@@ -35,6 +34,7 @@ SUBSYSTEM_DEF(achievements)
 		awards[score] = instance
 
 	update_metadata()
+	load_high_scores()
 
 	/**
 	 * Count how many (unlocked) achievements are in the achievements database
@@ -43,8 +43,8 @@ SUBSYSTEM_DEF(achievements)
 	 * Thanks to Jordie for the query.
 	 */
 	var/datum/db_query/query = SSdbcore.NewQuery(
-		"SELECT a.achievement_key, COUNT(a.achievement_key) AS count FROM achievements a \
-		JOIN achievement_metadata m ON a.achievement_key = m.achievement_key AND m.achievement_type = 'achievement' \
+		"SELECT a.achievement_key, COUNT(a.achievement_key) AS count FROM [format_table_name("achievements")] a \
+		JOIN [format_table_name("achievement_metadata")] m ON a.achievement_key = m.achievement_key AND m.achievement_type = 'achievement' \
 		GROUP BY a.achievement_key ORDER BY count DESC"
 	)
 	if(query.Execute(async = TRUE))
@@ -59,10 +59,9 @@ SUBSYSTEM_DEF(achievements)
 				most_unlocked_achievement = instance
 	qdel(query)
 
-	for(var/i in GLOB.clients)
-		var/client/C = i
-		if(!C.player_details.achievements.initialized)
-			C.player_details.achievements.InitializeData()
+	for(var/client/C in GLOB.clients)
+		if(!C.persistent_client.achievements.initialized)
+			C.persistent_client.achievements.InitializeData()
 
 	return SS_INIT_SUCCESS
 
@@ -71,14 +70,54 @@ SUBSYSTEM_DEF(achievements)
 
 /datum/controller/subsystem/achievements/proc/save_achievements_to_db()
 	var/list/cheevos_to_save = list()
-	for(var/ckey in GLOB.player_details)
-		var/datum/player_details/PD = GLOB.player_details[ckey]
+	for(var/ckey in GLOB.persistent_clients_by_ckey)
+		var/datum/persistent_client/PD = GLOB.persistent_clients_by_ckey[ckey]
 		if(!PD || !PD.achievements)
 			continue
 		cheevos_to_save += PD.achievements.get_changed_data()
+
 	if(!length(cheevos_to_save))
 		return
-	SSdbcore.MassInsert(format_table_name("achievements"),cheevos_to_save,duplicate_key = TRUE)
+	SSdbcore.MassInsert(format_table_name("achievements"), cheevos_to_save, duplicate_key = TRUE)
+	SEND_SIGNAL(src, COMSIG_ACHIEVEMENTS_SAVED_TO_DB)
+
+/// Fills the leaderboards of every score with two queries running at once, instead of one per score.
+/datum/controller/subsystem/achievements/proc/load_high_scores()
+	var/list/scores_by_db_id = list()
+	var/list/query_args = list()
+	var/list/query_parts = list()
+	for(var/score_type in scores)
+		var/datum/award/score/score = scores[score_type]
+		if(!score.track_high_scores || istype(score, /datum/award/score/achievements_score))
+			continue
+		scores_by_db_id[score.database_id] = score
+		var/arg_key = "key[length(query_parts)]"
+		query_args[arg_key] = score.database_id
+		query_parts += "(SELECT achievement_key, ckey, value FROM [format_table_name("achievements")] WHERE achievement_key = :[arg_key] ORDER BY value DESC LIMIT 50)"
+
+	var/list/datum/db_query/queries = list()
+	var/datum/db_query/query_scores
+	if(length(query_parts))
+		query_scores = SSdbcore.NewQuery("[query_parts.Join(" UNION ALL ")] ORDER BY achievement_key, value DESC", query_args)
+		queries += query_scores
+
+	var/datum/award/score/achievements_score/achievements_score = scores[/datum/award/score/achievements_score]
+	var/datum/db_query/query_unlocked
+	if(achievements_score?.track_high_scores)
+		query_unlocked = SSdbcore.NewQuery("SELECT ckey, COUNT(ckey) AS c FROM [format_table_name("achievements")] AS a JOIN [format_table_name("achievement_metadata")] m ON a.achievement_key = m.achievement_key AND m.achievement_type = 'Achievement' GROUP BY ckey ORDER BY c DESC LIMIT 50")
+		queries += query_unlocked
+
+	if(!length(queries))
+		return
+	SSdbcore.QuerySelect(queries)
+
+	while(query_scores?.NextRow())
+		var/datum/award/score/score = scores_by_db_id[query_scores.item[1]]
+		score?.high_scores += list(list("ckey" = query_scores.item[2], "value" = text2num(query_scores.item[3])))
+	while(query_unlocked?.NextRow())
+		achievements_score.high_scores += list(list("ckey" = query_unlocked.item[1], "value" = text2num(query_unlocked.item[2])))
+	qdel(query_scores)
+	qdel(query_unlocked)
 
 //Update the metadata if any are behind
 /datum/controller/subsystem/achievements/proc/update_metadata()
@@ -101,3 +140,36 @@ SUBSYSTEM_DEF(achievements)
 
 	if(to_update.len)
 		SSdbcore.MassInsert(format_table_name("achievement_metadata"),to_update,duplicate_key = TRUE)
+
+	var/list/orphaned_keys = get_orphaned_keys(FALSE)
+	if(orphaned_keys.len)
+		message_admins("Achievement metadata found without matching achievement, use Achievements-Admin-Panel verb to cleanup if necessary")
+
+/// returns list of metadata keys and versions in db with no matching achievement datum, either deleted achievements, or from server with code ahead of us.
+/datum/controller/subsystem/achievements/proc/get_orphaned_keys(include_archived = TRUE)
+	. = list()
+	var/list/current_metadata = list()
+	// Fetch all keys from the db
+	var/datum/db_query/Q = SSdbcore.NewQuery("SELECT achievement_key,achievement_version FROM [format_table_name("achievement_metadata")]")
+	if(!Q.Execute(async = TRUE))
+		qdel(Q)
+		return
+	else
+		while(Q.NextRow())
+			current_metadata[Q.item[1]] = Q.item[2]
+		qdel(Q)
+
+	var/list/achievements_by_db_id = list()
+	for(var/datum/award/award as anything in subtypesof(/datum/award))
+		if(!initial(award.database_id)) // abstract type
+			continue
+		achievements_by_db_id[award.database_id] = TRUE
+
+	for(var/key in current_metadata)
+		if(achievements_by_db_id[key])
+			continue
+		if(!include_archived && current_metadata[key] == ACHIEVEMENT_ARCHIVED_VERSION)
+			continue
+		.[key] = current_metadata[key]
+
+

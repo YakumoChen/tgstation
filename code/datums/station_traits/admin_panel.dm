@@ -28,7 +28,7 @@ ADMIN_VERB(station_traits_panel, R_FUN, "Modify Station Traits", "Modify the sta
 
 	var/list/valid_station_traits = list()
 
-	for (var/datum/station_trait/station_trait_path as anything in subtypesof(/datum/station_trait))
+	for (var/datum/station_trait/station_trait_path as anything in valid_subtypesof(/datum/station_trait))
 		valid_station_traits += list(list(
 			"name" = initial(station_trait_path.name),
 			"path" = station_trait_path,
@@ -70,10 +70,6 @@ ADMIN_VERB(station_traits_panel, R_FUN, "Modify Station Traits", "Modify the sta
 
 			return TRUE
 		if ("setup_future_traits")
-			if (too_late_for_future_traits())
-				to_chat(usr, span_warning("It's too late to add future station traits, the round is already over!"))
-				return TRUE
-
 			var/list/new_future_traits = list()
 			var/list/station_trait_names = list()
 
@@ -112,9 +108,6 @@ ADMIN_VERB(station_traits_panel, R_FUN, "Modify Station Traits", "Modify the sta
 			future_traits = null
 
 			return TRUE
-
-/datum/station_traits_panel/proc/too_late_for_future_traits()
-	return SSticker.current_state >= GAME_STATE_FINISHED
 
 /datum/station_traits_panel/proc/too_late_to_revert()
 	return SSticker.current_state >= GAME_STATE_PLAYING

@@ -8,13 +8,11 @@
 "ac" = (
 /obj/item/trash/sosjerky,
 /turf/template_noop,
-/area/template_noop)
+/area/space/nearstation)
 "am" = (
 /obj/structure/fluff/bus/passable/seat,
 /obj/effect/decal/cleanable/dirt,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "an" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -22,9 +20,7 @@
 	pixel_z = 17;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "ao" = (
 /obj/machinery/telecomms/server{
@@ -42,9 +38,7 @@
 	pixel_z = 17;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aq" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -53,9 +47,7 @@
 	pixel_z = 16;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "ar" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -65,14 +57,12 @@
 	pixel_y = 1;
 	anchored = 1
 	},
-/obj/item/food/grown/watermelon{
+/obj/item/food/grown/melonlike/watermelon{
 	offset_at_init = 0;
 	pixel_z = 17;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "as" = (
 /obj/structure/fluff/bus/passable/seat/driver,
@@ -92,22 +82,16 @@
 	pixel_z = 16;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "ax" = (
 /obj/structure/fluff/bus/passable,
 /obj/effect/decal/cleanable/dirt,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "az" = (
 /obj/structure/fluff/bus/passable,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aA" = (
 /obj/structure/fluff/bus/passable,
@@ -115,40 +99,30 @@
 /obj/item/food/meatball,
 /obj/item/food/meatball,
 /obj/item/food/meatball,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aB" = (
 /obj/structure/fluff/bus/passable,
-/obj/effect/mine/sound/bwoink,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/obj/item/mine/sound/bwoink,
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aC" = (
 /obj/structure/fluff/bus/passable,
 /obj/item/reagent_containers/condiment/saltshaker,
 /obj/effect/decal/cleanable/dirt,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aD" = (
 /obj/structure/fluff/bus/passable,
 /obj/item/food/meatball,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aE" = (
 /obj/structure/fluff/bus/passable{
 	icon_state = "topdoor"
 	},
 /obj/effect/decal/cleanable/dirt,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aU" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -163,16 +137,12 @@
 	pixel_z = 13;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aV" = (
 /obj/structure/fluff/bus/passable/seat,
 /obj/effect/decal/remains/human,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aW" = (
 /obj/structure/fluff/bus/passable/seat/driver,
@@ -180,16 +150,12 @@
 /obj/item/banhammer{
 	pixel_z = 22
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "aZ" = (
 /obj/structure/fluff/bus/passable,
 /obj/structure/sacrificealtar,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "ba" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -210,22 +176,26 @@
 	pixel_z = 8;
 	pixel_x = 9
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
+/area/ruin/space)
+"hZ" = (
+/obj/effect/decal/cleanable/blood/gibs/robot_debris/old,
+/turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "iE" = (
 /obj/structure/table,
 /obj/item/pai_card,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
-"jH" = (
-/obj/item/storage/toolbox/mechanical,
-/obj/effect/decal/cleanable/oil,
-/turf/open/misc/asteroid/airless,
-/area/ruin/space)
 "kn" = (
 /obj/item/clothing/head/helmet/space,
+/turf/open/misc/asteroid/airless,
+/area/ruin/space)
+"mS" = (
+/obj/structure/fluff/bus/dense{
+	icon_state = "frontwallbottom"
+	},
+/obj/effect/decal/cleanable/blood/oil,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "sl" = (
@@ -243,10 +213,6 @@
 	},
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
-"uO" = (
-/obj/item/reagent_containers/cup/rag,
-/turf/open/misc/asteroid/airless,
-/area/ruin/space)
 "wc" = (
 /obj/structure/table,
 /obj/item/reagent_containers/cup/glass/coffee,
@@ -257,10 +223,6 @@
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "yY" = (
-/turf/open/misc/asteroid/airless,
-/area/ruin/space)
-"Bw" = (
-/obj/effect/decal/cleanable/oil,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "CO" = (
@@ -285,7 +247,7 @@
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "ET" = (
-/mob/living/basic/lizard,
+/mob/living/basic/lizard/space,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "Fo" = (
@@ -295,6 +257,10 @@
 /obj/item/shard{
 	icon_state = "small"
 	},
+/turf/open/misc/asteroid/airless,
+/area/ruin/space)
+"FD" = (
+/obj/item/clothing/head/costume/paper_hat/savior,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "FZ" = (
@@ -309,9 +275,7 @@
 	name = "tgsv3";
 	desc = "It's, uh... pending an upgrade."
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "Gf" = (
 /obj/effect/decal/remains/human,
@@ -323,15 +287,17 @@
 /obj/item/clothing/head/collectable/swat,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
+"GK" = (
+/obj/item/rag,
+/turf/open/misc/asteroid/airless,
+/area/ruin/space)
 "Hb" = (
 /obj/item/clothing/head/cone,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
-"IQ" = (
-/obj/structure/fluff/bus/dense{
-	icon_state = "frontwallbottom"
-	},
-/obj/effect/decal/cleanable/oil,
+"JI" = (
+/obj/item/storage/toolbox/mechanical,
+/obj/effect/decal/cleanable/blood/oil,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "KK" = (
@@ -347,6 +313,10 @@
 "Nm" = (
 /obj/effect/decal/cleanable/food/salt,
 /obj/item/reagent_containers/condiment/saltshaker,
+/turf/open/misc/asteroid/airless,
+/area/ruin/space)
+"OD" = (
+/obj/effect/decal/cleanable/blood/oil,
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
 "Qd" = (
@@ -365,10 +335,6 @@
 	},
 /turf/open/misc/asteroid/airless,
 /area/ruin/space)
-"Wn" = (
-/obj/effect/decal/cleanable/robot_debris/old,
-/turf/open/misc/asteroid/airless,
-/area/ruin/space)
 "WQ" = (
 /obj/structure/fluff/bus/dense{
 	icon_state = "hoodbottom"
@@ -384,9 +350,7 @@
 "Xl" = (
 /obj/structure/fluff/bus/passable,
 /obj/item/storage/medkit/regular,
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "XA" = (
 /obj/structure/fluff/bus/passable/seat,
@@ -402,9 +366,7 @@
 	pixel_z = 15;
 	anchored = 1
 	},
-/turf/open/floor/iron/dark/airless{
-	icon_state = "bus"
-	},
+/turf/open/floor/iron/dark/bus/airless,
 /area/ruin/space)
 "Za" = (
 /obj/structure/reagent_dispensers/fueltank,
@@ -442,7 +404,7 @@ ab
 ab
 yY
 yY
-Bw
+OD
 yY
 yY
 yY
@@ -461,7 +423,7 @@ ab
 ab
 ab
 yY
-Bw
+OD
 yY
 yY
 Ne
@@ -501,13 +463,13 @@ ab
 yY
 yY
 yY
-yY
-Bw
+FD
+OD
 yY
 Ne
 aV
 az
-IQ
+mS
 yY
 yY
 "}
@@ -583,7 +545,7 @@ Ne
 ba
 aA
 KK
-uO
+GK
 yY
 Qd
 yY
@@ -604,7 +566,7 @@ ap
 aB
 KK
 yY
-jH
+JI
 yY
 yY
 Hb
@@ -622,7 +584,7 @@ yY
 Ne
 aq
 aC
-IQ
+mS
 yY
 yY
 Gf
@@ -664,7 +626,7 @@ aU
 aD
 KK
 yY
-Wn
+hZ
 yY
 yY
 yY
@@ -742,7 +704,7 @@ ab
 ab
 yY
 yY
-Wn
+hZ
 yY
 yY
 yY

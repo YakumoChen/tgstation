@@ -1,25 +1,49 @@
 #define DEFAULT_MAP_SIZE 15
 
+/// Networks that are generally considered valid for station camera consoles.
+GLOBAL_LIST_INIT(public_camera_networks, list(
+	CAMERANET_NETWORK_SS13,
+	CAMERANET_NETWORK_MINE,
+	CAMERANET_NETWORK_RD,
+	CAMERANET_NETWORK_LABOR,
+	CAMERANET_NETWORK_ORDNANCE,
+	CAMERANET_NETWORK_AUXBASE,
+	CAMERANET_NETWORK_XENOBIOLOGY,
+	CAMERANET_NETWORK_TEST_CHAMBER,
+	CAMERANET_NETWORK_PRISON,
+	CAMERANET_NETWORK_ISOLATION,
+	CAMERANET_NETWORK_MEDBAY,
+	CAMERANET_NETWORK_ENGINE,
+	CAMERANET_NETWORK_WASTE,
+	CAMERANET_NETWORK_TELECOMMS,
+	CAMERANET_NETWORK_TURBINE,
+	CAMERANET_NETWORK_BAR,
+	CAMERA_NETWORK_CARGO,
+))
+
 /obj/machinery/computer/security
 	name = "security camera console"
 	desc = "Used to access the various cameras on the station."
+	icon_state = MAP_SWITCH("computer", "/obj/machinery/computer/warrant")
 	icon_screen = "cameras"
 	icon_keyboard = "security_key"
 	circuit = /obj/item/circuitboard/computer/security
 	light_color = COLOR_SOFT_RED
+	interaction_flags_machine = INTERACT_MACHINE_ALLOW_SILICON|INTERACT_MACHINE_REQUIRES_SIGHT
 
 	var/list/network = list(CAMERANET_NETWORK_SS13)
+	/// Setting a custom list of networks locks us out of restricted camera networks
+	var/player_configured = FALSE
 	var/obj/machinery/camera/active_camera
 	/// The turf where the camera was last updated.
 	var/turf/last_camera_turf
 	var/list/concurrent_users = list()
 
 	// Stuff needed to render the map
-	var/atom/movable/screen/map_view/cam_screen
-	/// All the plane masters that need to be applied.
-	var/atom/movable/screen/background/cam_background
+	var/atom/movable/screen/map_view/camera/cam_screen
 
-	interaction_flags_machine = INTERACT_MACHINE_ALLOW_SILICON|INTERACT_MACHINE_REQUIRES_SIGHT
+	var/list/mobile_cameras
+	var/no_minimap = FALSE
 
 /obj/machinery/computer/security/Initialize(mapload)
 	. = ..()
@@ -34,19 +58,32 @@
 	// Initialize map objects
 	cam_screen = new
 	cam_screen.generate_view(map_name)
-	cam_background = new
-	cam_background.assigned_map = map_name
-	cam_background.del_on_map_removal = FALSE
 
 /obj/machinery/computer/security/Destroy()
 	QDEL_NULL(cam_screen)
-	QDEL_NULL(cam_background)
 	return ..()
 
 /obj/machinery/computer/security/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	for(var/i in network)
 		network -= i
 		network += "[port.shuttle_id]_[i]"
+
+/obj/machinery/computer/security/on_construction(mob/user)
+	. = ..()
+	circuit?.configure_machine(src)
+
+/// Applies player-configured networks
+/obj/machinery/computer/security/proc/set_networks(list/requested)
+	network = requested.Copy()
+	player_configured = TRUE
+
+/// Returns a list of networks we are actually permitted to view
+/obj/machinery/computer/security/proc/get_viewable_networks()
+	return player_configured ? network - SScameras.restricted_networks : network
+
+/// Are we actually allowed to view this camera?
+/obj/machinery/computer/security/proc/can_view_camera(obj/machinery/camera/camera)
+	return length(camera.network & get_viewable_networks()) > 0
 
 /obj/machinery/computer/security/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
@@ -69,12 +106,11 @@
 		if(length(concurrent_users) == 1 && is_living)
 			playsound(src, 'sound/machines/terminal/terminal_on.ogg', 25, FALSE)
 			use_energy(active_power_usage)
-		// Register map objects
-		cam_screen.display_to(user)
-		user.client.register_map_obj(cam_background)
 		// Open UI
 		ui = new(user, src, "CameraConsole", name)
 		ui.open()
+		// Register map objects
+		cam_screen.display_to(user, ui.window)
 
 /obj/machinery/computer/security/ui_status(mob/user, datum/ui_state/state)
 	. = ..()
@@ -86,25 +122,43 @@
 	var/list/data = list()
 	data["activeCamera"] = null
 	if(active_camera)
-		data["activeCamera"] = list(
-			name = active_camera.c_tag,
-			ref = REF(active_camera),
-			status = active_camera.camera_enabled,
-		)
+		data["activeCamera"] = list("status" = active_camera.camera_enabled) + SScameras.get_camera_ui_data(active_camera)
+	data["mobileCameras"] = mobile_cameras
 	return data
+
+/obj/machinery/computer/security/process()
+	. = ..()
+	if(!.)
+		return
+	// updates the data of all mobile cameras - mainly getting new position
+	for(var/ref, camera_data in mobile_cameras)
+		var/obj/machinery/camera/real_camera = locate(ref) in SScameras.cameras
+		if(QDELETED(real_camera) || !real_camera.mobile || !SScameras.is_camera_available(real_camera, network))
+			continue // does not remove the data - keeps it as a ghost in the machine until next static data update.
+
+		LAZYSET(mobile_cameras, ref, SScameras.get_camera_ui_data(real_camera))
 
 /obj/machinery/computer/security/ui_static_data()
 	var/list/data = list()
 	data["network"] = network
 	data["mapRef"] = cam_screen.assigned_map
-	var/list/cameras = get_camera_list(network)
-	data["cameras"] = list()
-	for(var/i in cameras)
-		var/obj/machinery/camera/C = cameras[i]
-		data["cameras"] += list(list(
-			name = C.c_tag,
-			ref = REF(C),
-		))
+	data["default_z"] = loc?.z
+	if(no_minimap)
+		data["cameras"] = SScameras.get_available_cameras_data(get_viewable_networks())
+
+	else
+		var/list/all_zs = list()
+		var/list/available_cameras = SScameras.get_available_cameras_data(get_viewable_networks(), include_position = TRUE)
+
+		// resets the mobile camera list
+		LAZYCLEARLIST(mobile_cameras)
+		for(var/list/camera_data as anything in available_cameras)
+			all_zs |= camera_data["position"]["z"]
+			if(camera_data["mobile"])
+				LAZYSET(mobile_cameras, camera_data["ref"], camera_data)
+
+		data["cameras"] = available_cameras
+		data["mapData"] = GLOB.minimap_ui_data.get_data(all_zs)
 
 	return data
 
@@ -114,12 +168,17 @@
 		return
 
 	if(action == "switch_camera")
-		var/obj/machinery/camera/selected_camera = locate(params["camera"]) in GLOB.cameranet.cameras
+		active_camera?.on_stop_watching(src)
+		var/obj/machinery/camera/selected_camera = locate(params["camera"]) in SScameras.cameras
+		if(selected_camera && !can_view_camera(selected_camera))
+			selected_camera = null
 		active_camera = selected_camera
+		cam_screen.set_display(active_camera)
 
 		if(isnull(active_camera))
 			return TRUE
 
+		active_camera.on_start_watching(src)
 		update_active_camera_screen()
 
 		return TRUE
@@ -127,7 +186,7 @@
 /obj/machinery/computer/security/proc/update_active_camera_screen()
 	// Show static if can't use the camera
 	if(!active_camera?.can_use())
-		show_camera_static()
+		cam_screen.show_camera_static()
 		return
 
 	var/list/visible_turfs = list()
@@ -155,9 +214,7 @@
 	var/size_x = bbox[3] - bbox[1] + 1
 	var/size_y = bbox[4] - bbox[2] + 1
 
-	cam_screen.vis_contents = visible_turfs
-	cam_background.icon_state = "clear"
-	cam_background.fill_rect(1, 1, size_x, size_y)
+	cam_screen.show_camera(visible_turfs, size_x, size_y)
 
 /obj/machinery/computer/security/ui_close(mob/user)
 	. = ..()
@@ -166,24 +223,48 @@
 	// Living creature or not, we remove you anyway.
 	concurrent_users -= user_ref
 	// Unregister map objects
-	cam_screen.hide_from(user)
+	cam_screen?.hide_from(user)
 	// Turn off the console
 	if(length(concurrent_users) == 0 && is_living)
+		active_camera?.on_stop_watching(src)
 		active_camera = null
+		cam_screen?.set_display(null)
 		last_camera_turf = null
 		playsound(src, 'sound/machines/terminal/terminal_off.ogg', 25, FALSE)
 
-/obj/machinery/computer/security/proc/show_camera_static()
-	cam_screen.vis_contents.Cut()
+/atom/movable/screen/map_view/camera
+	/// All the plane masters that need to be applied.
+	var/atom/movable/screen/background/cam_background
+
+/atom/movable/screen/map_view/camera/Destroy()
+	QDEL_NULL(cam_background)
+	return ..()
+
+/atom/movable/screen/map_view/camera/generate_view(map_key)
+	. = ..()
+	cam_background = new
+	cam_background.del_on_map_removal = FALSE
+	cam_background.assigned_map = assigned_map
+
+/atom/movable/screen/map_view/camera/display_to_client(client/show_to)
+	show_to.register_map_obj(cam_background)
+	. = ..()
+
+/atom/movable/screen/map_view/camera/proc/show_camera(list/visible_turfs, size_x, size_y)
+	vis_contents = visible_turfs
+	cam_background.icon_state = "clear"
+	cam_background.fill_rect(1, 1, size_x, size_y)
+
+/atom/movable/screen/map_view/camera/proc/show_camera_static()
+	vis_contents.Cut()
 	cam_background.icon_state = "scanline2"
 	cam_background.fill_rect(1, 1, DEFAULT_MAP_SIZE, DEFAULT_MAP_SIZE)
 
 // SECURITY MONITORS
-
 /obj/machinery/computer/security/wooden_tv
 	name = "security camera monitor"
 	desc = "An old TV hooked into the station's camera network."
-	icon_state = "television"
+	icon_state = MAP_SWITCH("television", "/obj/machinery/computer/security/wooden_tv")
 	icon_keyboard = null
 	icon_screen = "detective_tv"
 	pass_flags = PASSTABLE
@@ -191,6 +272,7 @@
 /obj/machinery/computer/security/mining
 	name = "outpost camera console"
 	desc = "Used to access the various cameras on the outpost."
+	icon_state = MAP_SWITCH("computer", "/obj/machinery/computer/security/mining")
 	icon_screen = "mining"
 	icon_keyboard = "mining_key"
 	network = list(CAMERANET_NETWORK_MINE, CAMERANET_NETWORK_AUXBASE)

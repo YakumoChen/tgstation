@@ -33,24 +33,10 @@ GLOBAL_DATUM_INIT(interviews, /datum/interview_manager, new)
  * Arguments:
  * * C - The client who is logging in
  */
-/datum/interview_manager/proc/client_login(client/C)
-	for(var/ckey in open_interviews)
-		var/datum/interview/I = open_interviews[ckey]
-		if (I && !I.owner && C.ckey == I.owner_ckey)
-			I.owner = C
-
-/**
- * Used in the destroy client pipeline to catch when clients are disconnecting and need to have their
- * reference nulled on the 'owner' variable of an interview
- *
- * Arguments:
- * * C - The client who is logging out
- */
-/datum/interview_manager/proc/client_logout(client/C)
-	for(var/ckey in open_interviews)
-		var/datum/interview/I = open_interviews[ckey]
-		if (I?.owner && C.ckey == I.owner_ckey)
-			I.owner = null
+/datum/interview_manager/proc/client_login(client/client)
+	var/datum/interview/interview = open_interviews[client.ckey]
+	if(interview && !interview.owner)
+		interview.set_owner(client)
 
 /**
  * Attempts to return an interview for a given client, using an existing interview if found, otherwise
@@ -181,7 +167,7 @@ GLOBAL_DATUM_INIT(interviews, /datum/interview_manager, new)
 		ui.open()
 
 /datum/interview_manager/ui_state(mob/user)
-	return GLOB.admin_state
+	return ADMIN_STATE(R_ADMIN)
 
 /datum/interview_manager/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if (..())

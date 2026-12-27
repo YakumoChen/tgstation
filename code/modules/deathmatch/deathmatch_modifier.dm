@@ -64,25 +64,32 @@
 /datum/deathmatch_modifier/health
 	name = "Double-Health"
 	description = "Doubles your starting health"
-	blacklisted_modifiers = list(/datum/deathmatch_modifier/health/triple)
+	blacklisted_modifiers = list(/datum/deathmatch_modifier/health/half, /datum/deathmatch_modifier/health/triple)
 	var/multiplier = 2
 
 /datum/deathmatch_modifier/health/apply(mob/living/carbon/player, datum/deathmatch_lobby/lobby)
 	player.maxHealth *= multiplier
 	player.health *= multiplier
 
+/datum/deathmatch_modifier/health/half
+	name = "Half-Health"
+	description = "It's your funeral"
+	blacklisted_modifiers = list(/datum/deathmatch_modifier/health, /datum/deathmatch_modifier/health/triple)
+	multiplier = 0.5
+
 /datum/deathmatch_modifier/health/triple
 	name = "Triple-Health"
 	description = "When \"Double-Health\" isn't enough..."
 	multiplier = 3
-	blacklisted_modifiers = list(/datum/deathmatch_modifier/health)
+	blacklisted_modifiers = list(/datum/deathmatch_modifier/health, /datum/deathmatch_modifier/health/half)
+
 
 /datum/deathmatch_modifier/tenacity
 	name = "Tenacity"
 	description = "Unaffected by critical condition and pain"
 
 /datum/deathmatch_modifier/tenacity/apply(mob/living/carbon/player, datum/deathmatch_lobby/lobby)
-	player.add_traits(list(TRAIT_NOSOFTCRIT, TRAIT_NOHARDCRIT, TRAIT_ANALGESIA), DEATHMATCH_TRAIT)
+	player.add_traits(list(TRAIT_NOSOFTCRIT, TRAIT_NOHARDCRIT, TRAIT_ANALGESIA, TRAIT_NO_DAMAGE_OVERLAY), DEATHMATCH_TRAIT)
 
 /datum/deathmatch_modifier/no_wounds
 	name = "No Wounds"
@@ -187,7 +194,6 @@
 
 /datum/deathmatch_modifier/xray/apply(mob/living/carbon/player, datum/deathmatch_lobby/lobby)
 	ADD_TRAIT(player, TRAIT_XRAY_VISION, DEATHMATCH_TRAIT)
-	player.update_sight()
 
 /datum/deathmatch_modifier/thermal
 	name = "Thermal Vision"
@@ -196,7 +202,6 @@
 
 /datum/deathmatch_modifier/thermal/apply(mob/living/carbon/player, datum/deathmatch_lobby/lobby)
 	ADD_TRAIT(player, TRAIT_THERMAL_VISION, DEATHMATCH_TRAIT)
-	player.update_sight()
 
 /datum/deathmatch_modifier/regen
 	name = "Health Regen"
@@ -246,13 +251,6 @@
 	SIGNAL_HANDLER
 	bonus_spread_values[MIN_BONUS_SPREAD_INDEX] += 10
 	bonus_spread_values[MAX_BONUS_SPREAD_INDEX] += 35
-
-/datum/deathmatch_modifier/four_hands
-	name = "Four Hands"
-	description = "When one pair isn't enough..."
-
-/datum/deathmatch_modifier/four_hands/apply(mob/living/carbon/player, datum/deathmatch_lobby/lobby)
-	player.change_number_of_hands(4)
 
 /datum/deathmatch_modifier/paraplegic
 	name = "Paraplegic"
@@ -388,8 +386,10 @@
 	contents = list(
 		/mob/living/basic/ant = 2,
 		/mob/living/basic/construct/proteon = 2,
+		/mob/living/basic/dark_wizard = 2,
 		/mob/living/basic/flesh_spider = 2,
 		/mob/living/basic/garden_gnome = 2,
+		/mob/living/basic/goose = 2,
 		/mob/living/basic/killer_tomato = 2,
 		/mob/living/basic/leaper = 1,
 		/mob/living/basic/mega_arachnid = 1,
@@ -399,13 +399,11 @@
 		/mob/living/basic/mining/lobstrosity = 1,
 		/mob/living/basic/mining/mook = 2,
 		/mob/living/basic/mouse/rat = 2,
+		/mob/living/basic/vatbeast = 1,
 		/mob/living/basic/spider/giant/nurse/scrawny = 2,
 		/mob/living/basic/spider/giant/tarantula/scrawny = 2,
 		/mob/living/basic/spider/giant/hunter/scrawny = 2,
-		/mob/living/simple_animal/hostile/dark_wizard = 2,
-		/mob/living/simple_animal/hostile/retaliate/goose = 2,
 		/mob/living/simple_animal/hostile/ooze = 1,
-		/mob/living/simple_animal/hostile/vatbeast = 1,
 	)
 
 /datum/deathmatch_modifier/drop_pod/missiles
@@ -466,12 +464,11 @@
 	description = "Oh, it seems you've trotted on a mine!"
 
 /datum/deathmatch_modifier/minefield/on_start_game(datum/deathmatch_lobby/lobby)
-	var/list/mines = subtypesof(/obj/effect/mine)
-	mines -= list(
-		/obj/effect/mine/explosive, //too lethal.
-		/obj/effect/mine/kickmine, //will kick the client, lol
-		/obj/effect/mine/gas, //Just spawns oxygen.
-		/obj/effect/mine/gas/n2o, //no sleeping please.
+	var/list/mines = valid_subtypesof(/obj/item/mine) - list(
+		/obj/item/mine/explosive, //too lethal.
+		/obj/item/mine/kickmine, //will kick the client, lol
+		/obj/item/mine/gas, //Just spawns oxygen.
+		/obj/item/mine/gas/n2o, //no sleeping please.
 	)
 
 	///1 every 11 turfs, but it will actually spawn fewer mines since groundless and closed turfs are skipped.
@@ -487,7 +484,7 @@
 		if(locate(/obj/machinery/conveyor) in target_turf.contents)
 			continue
 		var/mine_path = pick(mines)
-		new mine_path (target_turf)
+		new mine_path(target_turf, TRUE)
 
 /datum/deathmatch_modifier/random
 	name = "Random Modifiers"
@@ -519,11 +516,10 @@
 			modifiers_pool -= modpath
 
 	///Pick global modifiers at random.
-	for(var/iteration in rand(3, 5))
+	for(var/iteration in 1 to rand(3, 5))
 		var/datum/deathmatch_modifier/modifier = GLOB.deathmatch_game.modifiers[pick_n_take(modifiers_pool)]
-		modifier.on_select(lobby)
+		lobby.select_modifier(modifier)
 		modifier.on_start_game(lobby)
-		lobby += modifier.type
 		modifiers_pool -= modifier.blacklisted_modifiers
 		if(!length(modifiers_pool))
 			return
@@ -573,7 +569,7 @@
 	name = "Random martial arts"
 	description = "Everyone learns a random martial art!"
 	blacklisted_maps = list(/datum/lazy_template/deathmatch/meatower)
-	// krav maga excluded because its too common and too simple, mushpunch excluded because its horrible and not even funny
+	// kaza ruk excluded because its too common and too simple, mushpunch excluded because its horrible and not even funny
 	var/static/list/weighted_martial_arts = list(
 		// common
 		/datum/martial_art/cqc = 30,
@@ -590,7 +586,7 @@
 	. = ..()
 
 	var/datum/martial_art/picked_art_path = pick_weight(weighted_martial_arts)
-	var/datum/martial_art/instantiated_art = new picked_art_path()
+	var/datum/martial_art/instantiated_art = new picked_art_path(player)
 
 	if (istype(instantiated_art, /datum/martial_art/boxing))
 		player.mind.adjust_experience(/datum/skill/athletics, SKILL_EXP_LEGENDARY)

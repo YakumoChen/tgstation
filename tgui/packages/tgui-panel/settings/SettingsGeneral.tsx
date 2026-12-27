@@ -1,29 +1,36 @@
-import { toFixed } from 'common/math';
-import { capitalize } from 'common/string';
-import { useState } from 'react';
-import { useDispatch, useSelector } from 'tgui/backend';
 import {
+  IMPL_HUB_STORAGE,
+  IMPL_IFRAME_INDEXED_DB,
+  type StorageImplementation,
+  storage,
+} from 'common/storage';
+import { useEffect, useState } from 'react';
+import {
+  Box,
   Button,
   Collapsible,
   Divider,
+  Icon,
   Input,
   LabeledList,
   Section,
   Slider,
   Stack,
-} from 'tgui/components';
-
-import { clearChat, saveChatToDisk } from '../chat/actions';
-import { THEMES } from '../themes';
-import { updateSettings } from './actions';
-import { FONTS } from './constants';
-import { selectSettings } from './selectors';
+  Tooltip,
+} from 'tgui-core/components';
+import { toFixed } from 'tgui-core/math';
+import { capitalize } from 'tgui-core/string';
+import { chatRenderer } from '../chat/renderer';
+import { FONTS, THEMES } from './constants';
+import { resetPaneSplitters, setEditPaneSplitters } from './scaling';
+import { exportChatSettings, importChatSettings } from './settingsImExport';
+import { useSettings } from './use-settings';
 
 export function SettingsGeneral(props) {
-  const { theme, fontFamily, fontSize, lineHeight } =
-    useSelector(selectSettings);
-  const dispatch = useDispatch();
+  const { settings, updateSettings } = useSettings();
   const [freeFont, setFreeFont] = useState(false);
+
+  const [editingPanes, setEditingPanes] = useState(false);
 
   return (
     <Section>
@@ -32,26 +39,47 @@ export function SettingsGeneral(props) {
           {THEMES.map((THEME) => (
             <Button
               key={THEME}
-              selected={theme === THEME}
+              selected={settings.theme === THEME}
               color="transparent"
               onClick={() =>
-                dispatch(
-                  updateSettings({
-                    theme: THEME,
-                  }),
-                )
+                updateSettings({
+                  theme: THEME,
+                })
               }
             >
               {capitalize(THEME)}
             </Button>
           ))}
         </LabeledList.Item>
+        <LabeledList.Item label="UI sizes">
+          <Stack>
+            <Stack.Item>
+              <Button
+                onClick={() =>
+                  setEditingPanes((val) => {
+                    setEditPaneSplitters(!val);
+                    return !val;
+                  })
+                }
+                color={editingPanes ? 'red' : undefined}
+                icon={editingPanes ? 'save' : undefined}
+              >
+                {editingPanes ? 'Save' : 'Adjust UI Sizes'}
+              </Button>
+            </Stack.Item>
+            <Stack.Item>
+              <Button onClick={resetPaneSplitters} icon="refresh" color="red">
+                Reset
+              </Button>
+            </Stack.Item>
+          </Stack>
+        </LabeledList.Item>
         <LabeledList.Item label="Font style">
           <Stack.Item>
             {!freeFont ? (
               <Collapsible
-                title={fontFamily}
-                width={'100%'}
+                title={settings.fontFamily}
+                width="100%"
                 buttons={
                   <Button
                     icon={freeFont ? 'lock-open' : 'lock'}
@@ -68,14 +96,12 @@ export function SettingsGeneral(props) {
                   <Button
                     key={FONT}
                     fontFamily={FONT}
-                    selected={fontFamily === FONT}
+                    selected={settings.fontFamily === FONT}
                     color="transparent"
                     onClick={() =>
-                      dispatch(
-                        updateSettings({
-                          fontFamily: FONT,
-                        }),
-                      )
+                      updateSettings({
+                        fontFamily: FONT,
+                      })
                     }
                   >
                     {FONT}
@@ -85,14 +111,12 @@ export function SettingsGeneral(props) {
             ) : (
               <Stack>
                 <Input
-                  width={'100%'}
-                  value={fontFamily}
-                  onChange={(e, value) =>
-                    dispatch(
-                      updateSettings({
-                        fontFamily: value,
-                      }),
-                    )
+                  fluid
+                  value={settings.fontFamily}
+                  onBlur={(value) =>
+                    updateSettings({
+                      fontFamily: value,
+                    })
                   }
                 />
                 <Button
@@ -118,12 +142,10 @@ export function SettingsGeneral(props) {
                 stepPixelSize={20}
                 minValue={8}
                 maxValue={32}
-                value={fontSize}
+                value={settings.fontSize}
                 unit="px"
                 format={(value) => toFixed(value)}
-                onChange={(e, value) =>
-                  dispatch(updateSettings({ fontSize: value }))
-                }
+                onChange={(e, value) => updateSettings({ fontSize: value })}
               />
             </Stack.Item>
           </Stack>
@@ -134,25 +156,59 @@ export function SettingsGeneral(props) {
             step={0.01}
             minValue={0.8}
             maxValue={5}
-            value={lineHeight}
+            value={settings.lineHeight}
             format={(value) => toFixed(value, 2)}
-            onDrag={(e, value) =>
-              dispatch(
-                updateSettings({
-                  lineHeight: value,
-                }),
-              )
+            onChange={(e, value) =>
+              updateSettings({
+                lineHeight: value,
+              })
             }
           />
+        </LabeledList.Item>
+        <LabeledList.Item label="Command bar">
+          <Button.Checkbox
+            checked={settings.eagerCommandBarSuggestions}
+            color="transparent"
+            onClick={() =>
+              updateSettings({
+                eagerCommandBarSuggestions:
+                  !settings.eagerCommandBarSuggestions,
+              })
+            }
+          >
+            Show suggestions while typing
+          </Button.Checkbox>
+        </LabeledList.Item>
+        <LabeledList.Item label="Storage">
+          <StorageIndicator />
         </LabeledList.Item>
       </LabeledList>
       <Divider />
       <Stack fill>
+        <Stack.Item mt={0.15}>
+          <Button
+            icon="compact-disc"
+            tooltip="Export chat settings"
+            onClick={exportChatSettings}
+          >
+            Export settings
+          </Button>
+        </Stack.Item>
+        <Stack.Item mt={0.15}>
+          <Button.File
+            accept=".json"
+            tooltip="Import chat settings"
+            icon="arrow-up-from-bracket"
+            onSelectFiles={importChatSettings}
+          >
+            Import settings
+          </Button.File>
+        </Stack.Item>
         <Stack.Item grow mt={0.15}>
           <Button
             icon="save"
             tooltip="Export current tab history into HTML file"
-            onClick={() => dispatch(saveChatToDisk())}
+            onClick={() => chatRenderer.saveToDisk()}
           >
             Save chat log
           </Button>
@@ -161,7 +217,7 @@ export function SettingsGeneral(props) {
           <Button.Confirm
             icon="trash"
             tooltip="Erase current tab history"
-            onClick={() => dispatch(clearChat())}
+            onClick={() => chatRenderer.clearChat()}
           >
             Clear chat
           </Button.Confirm>
@@ -169,4 +225,39 @@ export function SettingsGeneral(props) {
       </Stack>
     </Section>
   );
+}
+
+function StorageIndicator() {
+  const [impl, setImpl] = useState<StorageImplementation | null>(null);
+
+  useEffect(() => {
+    storage.getImpl().then(setImpl);
+  }, []);
+
+  switch (impl) {
+    case IMPL_IFRAME_INDEXED_DB:
+      return (
+        <Tooltip content={`Saved to the storage CDN (${Byond.storageCdn}).`}>
+          <Box inline color="good">
+            <Icon mr={0.5} name="cloud" />
+            Storage CDN
+          </Box>
+        </Tooltip>
+      );
+    case IMPL_HUB_STORAGE:
+      return (
+        <Tooltip content="The storage CDN did not load, so settings are saved in BYOND's built-in storage instead.">
+          <Box inline color="average">
+            <Icon mr={0.5} name="hard-drive" />
+            byondstorage (fallback)
+          </Box>
+        </Tooltip>
+      );
+    default:
+      return (
+        <Box inline color="label">
+          Checking...
+        </Box>
+      );
+  }
 }

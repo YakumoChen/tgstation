@@ -17,6 +17,7 @@
 				/obj/item/toy/cards/deck/kotahi = 3,
 				/obj/item/toy/cards/deck/tarot = 3,
 				/obj/item/toy/cards/deck/wizoff = 3,
+				/obj/item/toy/cards/deck/cardshoe = 3,
 			),
 		),
 		list(
@@ -45,7 +46,7 @@
 				/obj/item/stack/pipe_cleaner_coil/random = 10,
 			),
 		),
-		list(		
+		list(
 			"name" = "Fishing",
 			"icon" = "fish",
 			"products" = list(
@@ -54,8 +55,12 @@
 				/obj/item/storage/box/fishing_lines = 2,
 				/obj/item/storage/box/fishing_lures = 2,
 				/obj/item/book/manual/fish_catalog = 5,
+				/obj/item/reagent_containers/cup/fish_feed = 4,
+				/obj/item/storage/box/aquarium_props = 4,
 				/obj/item/fish_analyzer = 2,
+				/obj/item/storage/bag/fishing = 2,
 				/obj/item/fishing_rod/telescopic = 1,
+				/obj/item/fish_tank = 1,
 			),
 		),
 		list(
@@ -82,6 +87,8 @@
 				/obj/item/camera_film = 5,
 				/obj/item/cardpack/resin = 20, //Both card packs have had their count raised to 20 from 10 until card persistence is implemented.
 				/obj/item/cardpack/series_one = 20,
+				/obj/item/tcg_precondeck/command = 2,
+				/obj/item/tcg_precondeck/crew = 2,
 				/obj/item/dyespray = 3,
 				/obj/item/hourglass = 2,
 				/obj/item/instrument/piano_synth/headphones = 4,
@@ -90,12 +97,24 @@
 				/obj/item/storage/dice = 10,
 			),
 		),
+		list(
+			"name" = "pillow weapons",
+			"icon" = "bed",
+			"products" = list(
+				/obj/item/shield/mattress = 5,
+				/obj/item/spear/pillow = 4,
+				/obj/item/spear/pillow = 10,
+				/obj/item/pillow/clown = 2,
+				/obj/item/pillow/mime = 2,
+			)
+		)
 	)
 	contraband = list(
 		/obj/item/dice/fudge = 9,
 		/obj/item/clothing/shoes/wheelys/skishoes = 4,
 		/obj/item/instrument/musicalmoth = 1,
 		/obj/item/gun/ballistic/revolver/russian = 1, //the most dangerous game
+		/obj/item/skillchip/acrobatics = 1,
 	)
 	premium = list(
 		/obj/item/disk/holodisk = 5,
@@ -104,6 +123,7 @@
 		/obj/item/clothing/shoes/wheelys/rollerskates= 3,
 		/obj/item/melee/skateboard/pro = 3,
 		/obj/item/melee/skateboard/hoverboard = 1,
+		/obj/item/music_tape/robocop = 1,
 	)
 	refill_canister = /obj/item/vending_refill/games
 	default_price = PAYCHECK_CREW

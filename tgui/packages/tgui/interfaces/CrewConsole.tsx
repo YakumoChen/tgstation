@@ -1,11 +1,28 @@
 import { useState } from 'react';
-import { Box, Button, Icon, Input, Section, Table } from 'tgui-core/components';
-import { BooleanLike } from 'tgui-core/react';
+import {
+  Box,
+  Button,
+  Flex,
+  Icon,
+  Input,
+  Section,
+  Stack,
+  Table,
+  Tooltip,
+} from 'tgui-core/components';
+
+import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
 import { COLORS } from '../constants';
 import { Window } from '../layouts';
+import {
+  convertXCoordiate,
+  convertYCoordiate,
+  type MultizMapData,
+  StationMap,
+} from './common/StationMap';
 
 const HEALTH_COLOR_BY_LEVEL = [
   '#17d568',
@@ -16,19 +33,52 @@ const HEALTH_COLOR_BY_LEVEL = [
   '#801308',
 ];
 
-const SORT_NAMES = {
-  ijob: 'Job',
-  name: 'Name',
-  area: 'Position',
-  health: 'Vitals',
-};
-
 const STAT_LIVING = 0;
 const STAT_DEAD = 4;
 
-const SORT_OPTIONS = ['health', 'ijob', 'name', 'area'];
-
 const jobIsHead = (jobId: number) => jobId % 10 === 0;
+
+const SORT_OPTIONS = [
+  {
+    name: 'Job',
+    sort: (a: CrewSensor, b: CrewSensor) => {
+      return a.ijob - b.ijob;
+    },
+  },
+  {
+    name: 'Name',
+    sort: (a: CrewSensor, b: CrewSensor) => {
+      if (a.name > b.name) return 1;
+      if (a.name < b.name) return -1;
+      return 0;
+    },
+  },
+  {
+    name: 'Area',
+    sort: (a: CrewSensor, b: CrewSensor) => {
+      if (a.area === undefined) return 1;
+      if (b.area === undefined) return -1;
+      if (a.area > b.area) return 1;
+      if (a.area < b.area) return -1;
+      return 0;
+    },
+  },
+  {
+    name: 'Vitals',
+    sort: (a: CrewSensor, b: CrewSensor) => {
+      if (a.life_status > b.life_status) return -1;
+      if (a.life_status < b.life_status) return 1;
+
+      if (b.oxydam === undefined) return -1;
+      if (a.oxydam === undefined) return 1;
+
+      if (a.health < b.health) return -1;
+      if (a.health > b.health) return 1;
+
+      return 0;
+    },
+  },
+];
 
 const jobToColor = (jobId: number) => {
   if (jobId === 0) {
@@ -68,22 +118,6 @@ const statToIcon = (life_status: number) => {
   return 'heartbeat';
 };
 
-const healthSort = (a: CrewSensor, b: CrewSensor) => {
-  if (a.life_status > b.life_status) return -1;
-  if (a.life_status < b.life_status) return 1;
-  if (a.health < b.health) return -1;
-  if (a.health > b.health) return 1;
-  return 0;
-};
-
-const areaSort = (a: CrewSensor, b: CrewSensor) => {
-  a.area ??= '~';
-  b.area ??= '~';
-  if (a.area < b.area) return -1;
-  if (a.area > b.area) return 1;
-  return 0;
-};
-
 const healthToAttribute = (
   oxy: number,
   tox: number,
@@ -110,22 +144,11 @@ const HealthStat = (props: HealthStatProps) => {
   );
 };
 
-export const CrewConsole = () => {
-  return (
-    <Window title="Crew Monitor" width={600} height={600}>
-      <Window.Content scrollable>
-        <Section minHeight="540px">
-          <CrewTable />
-        </Section>
-      </Window.Content>
-    </Window>
-  );
-};
-
 type CrewSensor = {
   name: string;
   assignment: string | undefined;
   ijob: number;
+  shown_job: string;
   life_status: number;
   oxydam: number;
   toxdam: number;
@@ -133,98 +156,283 @@ type CrewSensor = {
   brutedam: number;
   area: string | undefined;
   health: number;
-  can_track: BooleanLike;
   ref: string;
+  z_pos?: number;
+  x_pos?: number;
+  y_pos?: number;
+  sechud_icon?: string;
 };
 
 type CrewConsoleData = {
   sensors: CrewSensor[];
   link_allowed: BooleanLike;
+  has_map?: BooleanLike;
+  map_data?: MultizMapData;
 };
 
-const CrewTable = () => {
+export const CrewConsole = () => {
+  const { act, data } = useBackend<CrewConsoleData>();
+  const { sensors = [], has_map = false, is_ai = false, map_data } = data;
+
+  const hasMapBool = Boolean(has_map);
+  const [hoveredRef, setHoveredRef] = useState<string | null>(null);
+  const [trackedTarget, setTrackedTarget] = useState<CrewSensor | null>(null);
+  const [showMap, setShowMap] = useState(hasMapBool);
+  const mapVisible = hasMapBool && showMap;
+
+  return (
+    <Window title="Crew Monitor" width={mapVisible ? 1100 : 720} height={720}>
+      <Window.Content>
+        <Stack fill>
+          <Stack.Item
+            width={mapVisible ? '500px' : '100%'}
+            grow={mapVisible ? 0 : 1}
+          >
+            <CrewTable
+              hoveredRef={hoveredRef}
+              setHoveredRef={setHoveredRef}
+              onTrack={(sensor) => {
+                if (is_ai) return;
+                setTrackedTarget(sensor);
+                if (hasMapBool && !showMap && trackedTarget) setShowMap(true);
+              }}
+              hasMap={hasMapBool}
+              showMap={showMap}
+              setShowMap={setShowMap}
+              trackedTarget={trackedTarget}
+            />
+          </Stack.Item>
+
+          {mapVisible && map_data ? (
+            <Stack.Item grow={1} shrink={1} height="100%">
+              <StationMap
+                title="&nbsp;"
+                allMapData={map_data}
+                targetZ={trackedTarget?.z_pos}
+                targetX={convertXCoordiate(
+                  trackedTarget?.x_pos,
+                  map_data[trackedTarget?.z_pos ?? 0],
+                )}
+                targetY={convertYCoordiate(
+                  trackedTarget?.y_pos,
+                  map_data[trackedTarget?.z_pos ?? 0],
+                )}
+              >
+                {(zoom, activeZ) =>
+                  sensors
+                    .filter((sensor) => sensor.z_pos === activeZ)
+                    .map((sensor) => {
+                      const isHovered = hoveredRef === sensor.ref;
+                      const iconScale = 1 / zoom;
+
+                      const xPct = convertXCoordiate(
+                        sensor?.x_pos,
+                        map_data[activeZ],
+                      );
+                      const yPct = convertYCoordiate(
+                        sensor?.y_pos,
+                        map_data[activeZ],
+                      );
+
+                      return (
+                        <div
+                          key={sensor.ref}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            act('select_person', { ref: sensor.ref });
+                            if (!is_ai) {
+                              setTrackedTarget(sensor);
+                            }
+                          }}
+                          onMouseEnter={() => setHoveredRef(sensor.ref)}
+                          onMouseLeave={() => setHoveredRef(null)}
+                          style={{
+                            position: 'absolute',
+                            left: `${xPct}%`,
+                            bottom: `${yPct}%`,
+                            transform: `translate(-50%, 50%) scale(${iconScale})`,
+                            transformOrigin: 'center center',
+                            cursor: 'pointer',
+                            zIndex: isHovered ? 20 : 2,
+                          }}
+                        >
+                          {!!sensor.sechud_icon && (
+                            <img
+                              src={`data:image/png;base64,${sensor.sechud_icon}`}
+                              style={{
+                                display: 'block',
+                                width: '16px',
+                                height: '16px',
+                                imageRendering: 'pixelated',
+                                opacity: isHovered ? 1 : 0.85,
+                                transform: isHovered
+                                  ? 'scale(1.25)'
+                                  : 'scale(1)',
+                                transition: 'transform 0.1s ease-in-out',
+                              }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })
+                }
+              </StationMap>
+            </Stack.Item>
+          ) : null}
+        </Stack>
+      </Window.Content>
+    </Window>
+  );
+};
+
+type CrewTableProps = {
+  hoveredRef: string | null;
+  setHoveredRef: (ref: string | null) => void;
+  onTrack: (sensor: CrewSensor) => void;
+  hasMap: boolean;
+  showMap: boolean;
+  setShowMap: (show: boolean) => void;
+  trackedTarget: CrewSensor | null;
+};
+
+const CrewTable = (props: CrewTableProps) => {
   const { data } = useBackend<CrewConsoleData>();
-  const { sensors } = data;
+  const { sensors = [], link_allowed, is_ai } = data;
+  const {
+    hoveredRef,
+    setHoveredRef,
+    onTrack,
+    hasMap,
+    showMap,
+    setShowMap,
+    trackedTarget,
+  } = props;
 
   const [sortAsc, setSortAsc] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0]);
+  const [indexOfSortingOption, setIndexOfSortingOption] = useState(0);
 
   const cycleSortBy = () => {
-    let idx = SORT_OPTIONS.indexOf(sortBy) + 1;
-    if (idx === SORT_OPTIONS.length) idx = 0;
-    setSortBy(SORT_OPTIONS[idx]);
+    setIndexOfSortingOption((indexOfSortingOption + 1) % SORT_OPTIONS.length);
   };
 
-  const nameSearch = createSearch(searchQuery, (crew: CrewSensor) => crew.name);
+  const nameSearch = createSearch(
+    searchQuery,
+    (crew: CrewSensor) => crew.name + ' ' + crew.assignment,
+  );
 
-  const sorted = sensors.filter(nameSearch).sort((a, b) => {
-    switch (sortBy) {
-      case 'name':
-        return sortAsc ? +(a.name > b.name) : +(b.name > a.name);
-      case 'ijob':
-        return sortAsc ? a.ijob - b.ijob : b.ijob - a.ijob;
-      case 'health':
-        return sortAsc ? healthSort(a, b) : healthSort(b, a);
-      case 'area':
-        return sortAsc ? areaSort(a, b) : areaSort(b, a);
-      default:
-        return 0;
-    }
-  });
+  const sorted = sensors
+    .filter(nameSearch)
+    .sort((a, b) =>
+      sortAsc
+        ? SORT_OPTIONS[indexOfSortingOption].sort(a, b)
+        : SORT_OPTIONS[indexOfSortingOption].sort(b, a),
+    );
+
+  const trackingEnabled = Boolean(
+    link_allowed && (is_ai || (hasMap && showMap)),
+  );
 
   return (
     <Section
-      title={
-        <>
-          <Button onClick={cycleSortBy}>{SORT_NAMES[sortBy]}</Button>
-          <Button onClick={() => setSortAsc(!sortAsc)}>
-            <Icon
-              style={{ marginLeft: '2px' }}
-              name={sortAsc ? 'chevron-up' : 'chevron-down'}
+      fill
+      title="&nbsp;"
+      scrollable
+      buttons={
+        <Stack width="100%" align="left">
+          <Stack.Item>
+            <Button onClick={cycleSortBy}>
+              {SORT_OPTIONS[indexOfSortingOption].name}
+            </Button>
+          </Stack.Item>
+          <Stack.Item>
+            <Button onClick={() => setSortAsc(!sortAsc)}>
+              <Icon name={sortAsc ? 'chevron-up' : 'chevron-down'} />
+            </Button>
+          </Stack.Item>
+          <Stack.Item width="167px">
+            <Input
+              fluid
+              placeholder="Search for name or job..."
+              onChange={setSearchQuery}
+              value={searchQuery}
             />
-          </Button>
-          <Input
-            placeholder="Search for name..."
-            onInput={(e) =>
-              setSearchQuery((e.target as HTMLTextAreaElement).value)
-            }
-          />
-        </>
+          </Stack.Item>
+          {hasMap ? (
+            <Stack.Item>
+              <Button
+                style={{ marginLeft: '4px' }}
+                icon={showMap ? 'chevron-right' : 'chevron-left'}
+                tooltip={showMap ? 'Hide Map' : 'Show Map'}
+                selected={showMap}
+                onClick={() => setShowMap(!showMap)}
+              />
+            </Stack.Item>
+          ) : null}
+        </Stack>
       }
     >
-      <Table>
-        <Table.Row>
-          <Table.Cell bold>Name</Table.Cell>
-          <Table.Cell bold collapsing />
-          <Table.Cell bold collapsing textAlign="center">
-            Vitals
-          </Table.Cell>
-          <Table.Cell bold textAlign="center">
-            Position
-          </Table.Cell>
-          {!!data.link_allowed && (
-            <Table.Cell bold collapsing textAlign="center">
-              Tracking
-            </Table.Cell>
-          )}
-        </Table.Row>
-        {sorted.map((sensor) => (
-          <CrewTableEntry sensor_data={sensor} key={sensor.ref} />
-        ))}
-      </Table>
+      <Stack fill>
+        <Stack.Item grow>
+          <Table>
+            <Table.Row>
+              <Table.Cell bold>Name</Table.Cell>
+              <Table.Cell bold collapsing />
+              <Table.Cell bold collapsing textAlign="center">
+                Vitals
+              </Table.Cell>
+              <Table.Cell bold textAlign="center">
+                Position
+              </Table.Cell>
+              {trackingEnabled ? (
+                <Table.Cell bold collapsing textAlign="center" />
+              ) : null}
+            </Table.Row>
+            {sorted.map((sensor) => (
+              <CrewTableEntry
+                sensor_data={sensor}
+                key={sensor.ref}
+                isHovered={hoveredRef === sensor.ref}
+                onMouseEnter={() => setHoveredRef(sensor.ref)}
+                onMouseLeave={() => setHoveredRef(null)}
+                onTrack={onTrack}
+                isTracked={
+                  !!(trackedTarget && trackedTarget.ref === sensor.ref)
+                }
+                hasMap={hasMap}
+                mapVisible={showMap}
+              />
+            ))}
+          </Table>
+        </Stack.Item>
+      </Stack>
     </Section>
   );
 };
 
 type CrewTableEntryProps = {
   sensor_data: CrewSensor;
+  isHovered: boolean;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+  onTrack: (sensor: CrewSensor | null) => void;
+  hasMap: boolean;
+  isTracked: boolean;
+  mapVisible: boolean;
 };
 
 const CrewTableEntry = (props: CrewTableEntryProps) => {
   const { act, data } = useBackend<CrewConsoleData>();
-  const { link_allowed } = data;
-  const { sensor_data } = props;
+  const { link_allowed, is_ai } = data;
+  const {
+    sensor_data,
+    onMouseEnter,
+    onMouseLeave,
+    onTrack,
+    hasMap,
+    isTracked,
+    mapVisible,
+  } = props;
   const {
     name,
     assignment,
@@ -235,14 +443,45 @@ const CrewTableEntry = (props: CrewTableEntryProps) => {
     burndam,
     brutedam,
     area,
-    can_track,
+    ref,
+    x_pos,
+    y_pos,
+    sechud_icon,
+    shown_job,
   } = sensor_data;
 
+  const canTrack = x_pos !== undefined && y_pos !== undefined;
+  const trackingEnabled = Boolean(
+    link_allowed && (is_ai || (hasMap && mapVisible)),
+  );
+
   return (
-    <Table.Row className="candystripe">
+    <Table.Row
+      className="candystripe"
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <Table.Cell bold={jobIsHead(ijob)} color={jobToColor(ijob)}>
-        {name}
-        {assignment !== undefined ? ` (${assignment})` : ''}
+        <Flex align="center" gap={1}>
+          {!!sechud_icon && (
+            <Tooltip content={shown_job}>
+              <img
+                src={`data:image/png;base64,${sechud_icon}`}
+                style={{
+                  width: '16px',
+                  height: '16px',
+                  imageRendering: 'pixelated',
+                  flexShrink: 0,
+                  marginRight: '6px',
+                }}
+              />
+            </Tooltip>
+          )}
+          <Box>
+            {name}
+            {assignment && assignment !== shown_job ? ` (${assignment})` : ''}
+          </Box>
+        </Flex>
       </Table.Cell>
       <Table.Cell collapsing textAlign="center">
         {oxydam !== undefined ? (
@@ -287,20 +526,26 @@ const CrewTableEntry = (props: CrewTableEntryProps) => {
           <Icon name="question" color="#ffffff" size={1} />
         )}
       </Table.Cell>
-      {!!link_allowed && (
+      {trackingEnabled ? (
         <Table.Cell collapsing>
           <Button
-            disabled={!can_track}
-            onClick={() =>
-              act('select_person', {
-                name: name,
-              })
-            }
+            disabled={!canTrack}
+            color={isTracked ? 'green' : undefined}
+            onClick={() => {
+              if (!canTrack) return;
+              if (isTracked) {
+                act('deselect_person', { ref: ref });
+                onTrack(null);
+              } else {
+                act('select_person', { ref: ref });
+                onTrack(sensor_data);
+              }
+            }}
           >
-            Track
+            {is_ai ? 'Track' : 'Follow'}
           </Button>
         </Table.Cell>
-      )}
+      ) : null}
     </Table.Row>
   );
 };

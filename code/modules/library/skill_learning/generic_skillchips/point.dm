@@ -11,32 +11,25 @@
 	activate_message = span_notice("From \"The Definitive Compendium of Body Language for the Aspiring Leader\", page 164, paragraph 3...")
 	deactivate_message = span_notice("So, uh, yeah, how do I point at things again?")
 
-	///The action for changing the pointer color
-	var/datum/action/change_pointer_color/action
-
-/obj/item/skillchip/big_pointer/Destroy()
-	action = null
-	return ..()
+	actions_types = list(/datum/action/change_pointer_color)
 
 /obj/item/skillchip/big_pointer/on_activate(mob/living/carbon/user, silent=FALSE)
 	. = ..()
 	RegisterSignal(user, COMSIG_MOVABLE_POINTED, PROC_REF(fancier_pointer))
-	if(!action)
-		action = new(src)
-	action.Grant(user)
 
 /obj/item/skillchip/big_pointer/on_deactivate(mob/living/carbon/user, silent=FALSE)
 	UnregisterSignal(user, COMSIG_MOVABLE_POINTED)
+	var/datum/action/change_pointer_color/action = locate() in actions
 	action?.arrow_color = null
 	action?.arrow_overlay = null
-	action?.Remove(user)
 	return ..()
 
 /obj/item/skillchip/big_pointer/proc/fancier_pointer(mob/living/user, atom/pointed, obj/effect/temp_visual/point/point)
 	SIGNAL_HANDLER
-	if(HAS_TRAIT(user, TRAIT_UNKNOWN))
+	if(HAS_TRAIT(user, TRAIT_UNKNOWN_APPEARANCE))
 		return
 	point.cut_overlays()
+	var/datum/action/change_pointer_color/action = locate() in actions
 	if(!action.arrow_color)
 		point.icon_state = "arrow_large"
 		return
@@ -60,7 +53,7 @@
 	. = ..()
 	arrow_overlay = null
 
-/datum/action/change_pointer_color/Trigger(trigger_flags)
+/datum/action/change_pointer_color/Trigger(mob/clicker, trigger_flags)
 	. = ..()
 	if(!.)
 		return
@@ -79,7 +72,7 @@
 		build_all_button_icons(update_flags = UPDATE_BUTTON_ICON, force = TRUE)
 
 /datum/action/change_pointer_color/proc/pick_color(mob/user)
-	var/ncolor = input(owner, "Pick new color", "Pointer Color", arrow_color) as color|null
+	var/ncolor = tgui_color_picker(owner, "Pick new color", "Pointer Color", arrow_color)
 	if(user != owner || !IsAvailable(feedback = TRUE))
 		return
 	arrow_color = ncolor
@@ -87,13 +80,15 @@
 	build_all_button_icons(update_flags = UPDATE_BUTTON_ICON, force = TRUE)
 
 /datum/action/change_pointer_color/apply_button_icon(atom/movable/screen/movable/action_button/current_button, force = FALSE)
+	var/initial_icon = /obj/effect/temp_visual/point::icon
+	current_button.cut_overlay(arrow_overlay)
 	if(!arrow_color)
+		current_button.icon = initial_icon
+		current_button.icon_state = /obj/effect/temp_visual/point::icon_state
 		return ..()
 
 	current_button.icon = current_button.icon_state = null
-	current_button.cut_overlay(arrow_overlay)
-
-	arrow_overlay = mutable_appearance(icon = /obj/effect/temp_visual/point::icon, icon_state = "arrow_large_white_still")
+	arrow_overlay = mutable_appearance(icon = initial_icon, icon_state = "arrow_large_white_still")
 	arrow_overlay.color = arrow_color
-	arrow_overlay.overlays += mutable_appearance(icon = /obj/effect/temp_visual/point::icon, icon_state = "arrow_large_white_still_highlights", appearance_flags = RESET_COLOR)
+	arrow_overlay.overlays += mutable_appearance(icon = initial_icon, icon_state = "arrow_large_white_still_highlights", appearance_flags = RESET_COLOR)
 	current_button.add_overlay(arrow_overlay)

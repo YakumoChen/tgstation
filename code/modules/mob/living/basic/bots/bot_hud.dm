@@ -1,51 +1,53 @@
 /mob/living/basic/bot/proc/diag_hud_set_bothealth()
-	var/image/holder = hud_list[DIAG_HUD]
-	var/icon/icon_image = icon(icon, icon_state, dir)
-	holder.pixel_y = icon_image.Height() - ICON_SIZE_Y
-	holder.icon_state = "huddiag[RoundDiagBar(health/maxHealth)]"
+	set_hud_image_state(DIAG_HUD, hud_state = "huddiag[RoundDiagBar(health/maxHealth)]")
 
 /mob/living/basic/bot/proc/diag_hud_set_botstat() //On (With wireless on or off), Off, EMP'ed
-	var/image/holder = hud_list[DIAG_STAT_HUD]
-	var/icon/our_icon = icon(icon, icon_state, dir)
-	holder.pixel_y = our_icon.Height() - ICON_SIZE_Y
 	if(bot_mode_flags & BOT_MODE_ON)
-		holder.icon_state = "hudstat"
+		set_hud_image_state(DIAG_STAT_HUD, hud_state = "hudstat")
 		return
-	if(stat != CONSCIOUS)
-		holder.icon_state = "hudoffline"
+
+	if(IS_UNCONSCIOUS_OR_CRIT(src))
+		set_hud_image_state(DIAG_STAT_HUD, hud_state = "hudoffline")
 		return
-	holder.icon_state = "huddead2"
+
+	set_hud_image_state(DIAG_STAT_HUD, hud_state = "huddead2")
 
 /mob/living/basic/bot/proc/diag_hud_set_botmode() //Shows a bot's current operation
-	var/image/holder = hud_list[DIAG_BOT_HUD]
-	var/icon/icon_image = icon(icon, icon_state, dir)
-	holder.pixel_y = icon_image.Height() - ICON_SIZE_Y
 	if(client) //If the bot is player controlled, it will not be following mode logic!
-		holder.icon_state = "hudsentient"
+		set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudsentient")
 		return
 
 	switch(mode)
 		if(BOT_SUMMON, BOT_RESPONDING) //Responding to PDA or AI summons
-			holder.icon_state = "hudcalled"
-		if(BOT_CLEANING, BOT_REPAIRING, BOT_HEALING) //Cleanbot cleaning, Floorbot fixing, or Medibot Healing
-			holder.icon_state = "hudworking"
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudcalled")
+		if(BOT_CLEANING, BOT_HEALING) //Cleanbot cleaning, Floorbot fixing, or Medibot Healing
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudworking")
 		if(BOT_PATROL, BOT_START_PATROL) //Patrol mode
-			holder.icon_state = "hudpatrol"
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudpatrol")
 		if(BOT_PREP_ARREST, BOT_ARREST, BOT_HUNT) //STOP RIGHT THERE, CRIMINAL SCUM!
-			holder.icon_state = "hudalert"
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudalert")
 		if(BOT_MOVING, BOT_DELIVER, BOT_GO_HOME, BOT_NAV) //Moving to target for normal bots, moving to deliver or go home for MULES.
-			holder.icon_state = "hudmove"
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "hudmove")
 		else
-			holder.icon_state = ""
+			set_hud_image_state(DIAG_BOT_HUD, hud_state = "")
 
 ///proc that handles drawing and transforming the bot's path onto diagnostic huds
-/mob/living/basic/bot/proc/generate_bot_path(datum/move_loop/has_target/jps/source)
+/mob/living/basic/bot/proc/generate_bot_path(datum/move_loop/has_target/navmap_astar/source, list/path)
 	SIGNAL_HANDLER
 
-	UnregisterSignal(src, COMSIG_MOVELOOP_JPS_FINISHED_PATHING)
+	UnregisterSignal(src, COMSIG_MOVELOOP_NAVMAP_FINISHED_PATHING)
 
 	if(isnull(ai_controller))
 		return
+
+	if(!length(path))
+		return
+
+
+	var/atom/move_target = path[path.len]
+	if(move_target != get_turf(ai_controller.blackboard[BB_BEACON_TARGET]))
+		return
+
 
 	//Removes path images and handles removing hud client images
 	clear_path_hud()
@@ -54,11 +56,6 @@
 
 	var/list/path_images = active_hud_list[DIAG_PATH_HUD]
 	LAZYCLEARLIST(path_images)
-
-
-	var/atom/move_target = ai_controller.current_movement_target
-	if(move_target != ai_controller.blackboard[BB_BEACON_TARGET])
-		return
 
 	var/list/our_path = source.movement_path
 	if(!length(our_path))
@@ -101,11 +98,6 @@
 	if(client || !length(current_pathed_turfs) || isnull(ai_controller))
 		return
 
-	var/atom/move_target = ai_controller.current_movement_target
-
-	if(move_target != ai_controller.blackboard[BB_BEACON_TARGET])
-		clear_path_hud()
-
 	var/turf/our_turf = get_turf(src)
 	var/image/target_image = current_pathed_turfs[our_turf]
 	if(target_image)
@@ -113,14 +105,16 @@
 	current_pathed_turfs -= our_turf
 
 ///proc that handles deleting the bot's drawn path when needed
-/mob/living/basic/bot/proc/clear_path_hud()
+/mob/living/basic/bot/proc/clear_path_hud(remove_hud = TRUE)
 	for(var/turf/index as anything in current_pathed_turfs)
 		var/image/our_image = current_pathed_turfs[index]
 		animate(our_image, alpha = 0, time = 0.3 SECONDS)
 		current_pathed_turfs -= index
 
+	if(!remove_hud)
+		return
+
 	// Call hud remove handlers to ensure viewing user client images are removed
 	var/list/path_huds_watching_me = list(GLOB.huds[DATA_HUD_DIAGNOSTIC], GLOB.huds[DATA_HUD_BOT_PATH])
 	for(var/datum/atom_hud/hud as anything in path_huds_watching_me)
 		hud.remove_atom_from_hud(src)
-

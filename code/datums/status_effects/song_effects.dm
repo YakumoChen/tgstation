@@ -24,15 +24,15 @@
 	aura_desc = "dull"
 
 /datum/status_effect/song/antimagic/on_apply()
-	ADD_TRAIT(owner, TRAIT_ANTIMAGIC, MAGIC_TRAIT)
+	ADD_TRAIT(owner, TRAIT_ANTIMAGIC, TRAIT_STATUS_EFFECT(id))
 	playsound(owner, 'sound/items/weapons/fwoosh.ogg', 75, FALSE)
 	return ..()
 
 /datum/status_effect/song/antimagic/on_remove()
-	REMOVE_TRAIT(owner, TRAIT_ANTIMAGIC, MAGIC_TRAIT)
+	REMOVE_TRAIT(owner, TRAIT_ANTIMAGIC, TRAIT_STATUS_EFFECT(id))
 	return ..()
 
-/datum/status_effect/song/antimagic/get_examine_text()
+/datum/status_effect/song/antimagic/get_examine_text(mob/examiner)
 	return span_notice("[owner.p_They()] seem[owner.p_s()] to be covered in a dull, grey aura.")
 
 /datum/status_effect/song/light
@@ -51,5 +51,5 @@
 /datum/status_effect/song/light/on_remove()
 	QDEL_NULL(mob_light_obj)
 
-/datum/status_effect/song/light_song/get_examine_text()
+/datum/status_effect/song/light_song/get_examine_text(mob/examiner)
 	return span_notice("[owner.p_They()] seem[owner.p_s()] to be covered in a glowing aura.")

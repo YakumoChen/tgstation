@@ -72,6 +72,7 @@
 	var/obj/structure/closet/supplypod/extractionpod/empty_pod = new()
 
 	RegisterSignal(empty_pod, COMSIG_ATOM_ENTERED, PROC_REF(enter_check))
+	RegisterSignal(empty_pod, COMSIG_QDELETING, PROC_REF(on_pod_destroyed))
 
 	empty_pod.stay_after_drop = TRUE
 	empty_pod.reversing = TRUE
@@ -79,6 +80,14 @@
 	empty_pod.leavingSound = 'sound/effects/podwoosh.ogg'
 
 	new /obj/effect/pod_landingzone(empty_pod_turf, empty_pod)
+
+/// If the pod is destroyed before the target was sent, the contract is lost
+/datum/syndicate_contract/proc/on_pod_destroyed(datum/source)
+	SIGNAL_HANDLER
+
+	if(status == CONTRACT_STATUS_EXTRACTING)
+		var/datum/antagonist/traitor/traitor_data = contract.owner.has_antag_datum(/datum/antagonist/traitor)
+		traitor_data.uplink_handler.contractor_hub.abort_contract(src)
 
 /datum/syndicate_contract/proc/enter_check(datum/source, sent_mob)
 	SIGNAL_HANDLER
@@ -94,13 +103,9 @@
 		traitor_data.uplink_handler.contractor_hub.contracts_completed++
 		if(person_sent.stat != DEAD)
 			traitor_data.uplink_handler.contractor_hub.contract_TC_to_redeem += contract.payout_bonus
-		status = CONTRACT_STATUS_COMPLETE
-		if(traitor_data.uplink_handler.contractor_hub.current_contract == src)
-			traitor_data.uplink_handler.contractor_hub.current_contract = null
+		traitor_data.uplink_handler.contractor_hub.complete_contract(src)
 	else
-		status = CONTRACT_STATUS_ABORTED // Sending a target that wasn't even yours is as good as just aborting it
-		if(traitor_data.uplink_handler.contractor_hub.current_contract == src)
-			traitor_data.uplink_handler.contractor_hub.current_contract = null
+		traitor_data.uplink_handler.contractor_hub.abort_contract(src) // Sending a target that wasn't even yours is as good as just aborting it
 
 	for(var/obj/item/person_contents as anything in person_sent.gather_belongings(FALSE, FALSE))
 		if(ishuman(person_sent))
@@ -117,7 +122,7 @@
 
 	var/obj/structure/closet/supplypod/extractionpod/pod = source
 	// Handle the pod returning
-	pod.startExitSequence(pod)
+	pod.start_exit_sequence(pod)
 
 	if(ishuman(person_sent))
 		var/mob/living/carbon/human/target = person_sent
@@ -141,7 +146,7 @@
 		return
 	contractor_id.registered_account.adjust_money(ransom * 0.35)
 	contractor_id.registered_account.bank_card_talk("We've processed the ransom, agent. \
-		Here's your cut - your balance is now [contractor_id.registered_account.account_balance] cr.", TRUE)
+		Here's your cut - your balance is now [contractor_id.registered_account.account_balance] [MONEY_SYMBOL].", TRUE)
 
 #define VICTIM_EXPERIENCE_START 0
 #define VICTIM_EXPERIENCE_FIRST_HIT 1
@@ -249,6 +254,11 @@
 
 	for(var/obj/item/item in victim_belongings)
 		item.forceMove(dropoff_location)
+
+	if(ishuman(victim))
+		var/mob/living/carbon/human/human_victim = victim
+		if (istype(human_victim.w_uniform, /obj/item/clothing/under/misc/syndicate_souvenir))
+			victim.client?.give_award(/datum/award/achievement/misc/souvenir, victim)
 
 	victim.flash_act()
 	victim.adjust_eye_blur(3 SECONDS)

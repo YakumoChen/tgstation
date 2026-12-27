@@ -1,7 +1,9 @@
 SUBSYSTEM_DEF(job)
 	name = "Jobs"
-	init_order = INIT_ORDER_JOBS
-	flags = SS_NO_FIRE
+	dependencies = list(
+		/datum/controller/subsystem/processing/station,
+	)
+	ss_flags = SS_NO_FIRE
 
 	/// List of all jobs.
 	var/list/datum/job/all_occupations = list()
@@ -29,12 +31,14 @@ SUBSYSTEM_DEF(job)
 	var/list/prioritized_jobs = list()
 	var/list/latejoin_trackers = list()
 
-	var/overflow_role = /datum/job/assistant
+	var/datum/job/overflow_role = /datum/job/assistant
 
 	var/list/level_order = list(JP_HIGH, JP_MEDIUM, JP_LOW)
 
-	/// Lazylist of mob:occupation_string pairs.
-	var/list/dynamic_forced_occupations
+	/// Lazylist of mob:occupation_string pairs. Forces mobs into certain occupations with highest priority.
+	var/list/forced_occupations
+	/// Lazylist of mob:list(occupation_string) pairs. Prevents mobs from taking certain occupations at all.
+	var/list/prevented_occupations
 
 	/**
 	 * Keys should be assigned job roles. Values should be >= 1.
@@ -65,11 +69,16 @@ SUBSYSTEM_DEF(job)
 	/// Dictionary that maps job priorities to low/medium/high. Keys have to be number-strings as assoc lists cannot be indexed by integers. Set in setup_job_lists.
 	var/list/job_priorities_to_strings
 
+	/// A string related to whatever last set the overflow role through `set_overflow_role`.
+	var/overflow_invoker = null
+	/// The defaults for the current overflow role
+	var/list/overflow_baselines = list()
+
 	/// Are we using the old job config system (txt) or the new job config system (TOML)? IF we are going to use the txt file, then we are in "legacy mode", and this will flip to TRUE.
 	var/legacy_mode = FALSE
 
-	/// List of job config datum singletons.
-	var/list/job_config_datum_singletons = list()
+	/// List of job config type datum singletons, as in you can access it via the static key "name" of the job_config_type and then be able to dynamically alter any type of value on runtime load
+	var/list/datum/job_config_type/job_config_datum_singletons = list()
 
 	/// This is just the message we prepen and put into all of the config files to ensure documentation. We use this in more than one place, so let's put it in the SS to make life a bit easier.
 	var/config_documentation = "## This is the configuration file for the job system.\n## This will only be enabled when the config flag LOAD_JOBS_FROM_TXT is enabled.\n\
@@ -81,18 +90,25 @@ SUBSYSTEM_DEF(job)
 	## As time goes on, more config options may be added to this file.\n\
 	## You can use the admin verb 'Generate Job Configuration' in-game to auto-regenerate this config as a downloadable file without having to manually edit this file if we add more jobs or more things you can edit here.\n\
 	## It will always respect prior-existing values in the config, but will appropriately add more fields when they generate.\n## It's strongly advised you create your own version of this file rather than use the one provisioned on the codebase.\n\n\
-	## The game will not read any line that is commented out with a '#', as to allow you to defer to codebase defaults.\n## If you want to override the codebase values, add the value and then uncomment that line by removing the # from the job key's name.\n\
-	## Ensure that the key is flush, do not introduce any whitespaces when you uncomment a key. For example:\n## \"# Total Positions\" should always be changed to \"Total Positions\", no additional spacing.\n\
+	## The game will not read any line that starts with a '#', as to allow you to defer to codebase defaults.\n## Every value is listed commented out, showing the current codebase default.\n\
+	## To override a codebase value, edit the number and then delete the leading '#' from that line. For example:\n## #\"Total Positions\" = 2 becomes \"Total Positions\" = 5\n\
 	## Best of luck editing!\n"
 
 /datum/controller/subsystem/job/Initialize()
 	setup_job_lists()
-	job_config_datum_singletons = generate_config_singletons() // we set this up here regardless in case someone wants to use the verb to generate the config file.
+	job_config_datum_singletons = generate_config_singletons()
 	if(!length(all_occupations))
 		setup_occupations()
 	if(CONFIG_GET(flag/load_jobs_from_txt))
 		load_jobs_from_config()
-	set_overflow_role(CONFIG_GET(string/overflow_job)) // this must always go after load_jobs_from_config() due to how the legacy systems operate, this always takes precedent.
+	set_overflow_role(CONFIG_GET(string/overflow_job), "[type] ([nameof(__PROC__)])") // this must always go after load_jobs_from_config() due to how the legacy systems operate.
+
+	// Initialize RETA system - must be after setup_occupations() so all jobs are loaded - code/modules/reta/reta_system.dm
+	log_game("RETA: Jobs subsystem Initialize() calling RETA initialization")
+	initialize_reta_system()
+	populate_reta_job_trims()
+	log_game("RETA: Jobs subsystem Initialize() RETA initialization completed")
+
 	return SS_INIT_SUCCESS
 
 /// Returns a list of jobs that we are allowed to fuck with during random events
@@ -108,32 +124,75 @@ SUBSYSTEM_DEF(job)
 		overflow_jobs += check_job
 	return overflow_jobs
 
+/// Changes the overflow role to a new job type. We want to log/otherwise track who set it and when using a string that invoked this public proc.
 /datum/controller/subsystem/job/proc/set_overflow_role(new_overflow_role)
+	var/invoker = "!Unknown!"
+
+	if(IsAdminAdvancedProcCall())
+		invoker = "[usr] (admin)"
+	else
+		var/callee/invoked_by = caller
+		invoker = invoked_by.proc
+
 	var/datum/job/new_overflow = ispath(new_overflow_role) ? get_job_type(new_overflow_role) : get_job(new_overflow_role)
+	job_debug("SET_OVRFLW: Attempting to set new overflow role: [new_overflow_role] by [invoker]")
 	if(!new_overflow)
-		job_debug("SET_OVRFLW: Failed to set new overflow role: [new_overflow_role]")
+		job_debug("SET_OVRFLW: Failed to set new overflow role: [new_overflow_role] by [invoker]")
 		CRASH("set_overflow_role failed | new_overflow_role: [isnull(new_overflow_role) ? "null" : new_overflow_role]")
+
+	var/new_overflow_type = new_overflow.type
+
+	if(!isnull(overflow_role) && (new_overflow_type != overflow_role))
+		revert_overflow_overrides(get_job_type(overflow_role))
+		overflow_role = new_overflow_type
+
+	apply_overflow_overrides(new_overflow)
+	overflow_invoker = invoker
+	job_debug("SET_OVRFLW: Overflow role set to: [new_overflow_type] by [invoker]")
+
+/// Puts the overflow restrictions on a given job. We will store the old configuration for a restoration as needed.
+/datum/controller/subsystem/job/proc/apply_overflow_overrides(datum/job/overflow_job)
+	var/overflow_job_type = overflow_job.type
+	if(!overflow_baselines[overflow_job_type]) // cache the current values as the baseline for this job type
+		var/list/new_baseline = list()
+		for(var/config_datum_key in job_config_datum_singletons)
+			var/datum/job_config_type/config_datum = job_config_datum_singletons[config_datum_key]
+			var/copiable_var_name = config_datum.datum_var_name
+			new_baseline[copiable_var_name] = overflow_job.vars[copiable_var_name]
+
+		overflow_baselines[overflow_job_type] = new_baseline
+
 	var/cap = CONFIG_GET(number/overflow_cap)
+	overflow_job.allow_bureaucratic_error = FALSE
+	overflow_job.job_flags |= JOB_CANNOT_OPEN_SLOTS
+	overflow_job.spawn_positions = cap
+	overflow_job.total_positions = cap
 
-	new_overflow.allow_bureaucratic_error = FALSE
-	new_overflow.spawn_positions = cap
-	new_overflow.total_positions = cap
-	new_overflow.job_flags |= JOB_CANNOT_OPEN_SLOTS
-
-	if(new_overflow.type == overflow_role)
+/// Undoes `apply_overflow_overrides`, restoring back whatever the job held before it became the overflow role.
+/datum/controller/subsystem/job/proc/revert_overflow_overrides(datum/job/former_overflow_job)
+	var/list/baseline = overflow_baselines[former_overflow_job.type]
+	if(!baseline)
 		return
-	var/datum/job/old_overflow = get_job_type(overflow_role)
-	old_overflow.allow_bureaucratic_error = initial(old_overflow.allow_bureaucratic_error)
-	old_overflow.spawn_positions = initial(old_overflow.spawn_positions)
-	old_overflow.total_positions = initial(old_overflow.total_positions)
-	if(!(initial(old_overflow.job_flags) & JOB_CANNOT_OPEN_SLOTS))
-		old_overflow.job_flags &= ~JOB_CANNOT_OPEN_SLOTS
-	overflow_role = new_overflow.type
-	job_debug("SET_OVRFLW: Overflow role set to: [new_overflow.type]")
+	for(var/var_name in baseline)
+		former_overflow_job.vars[var_name] = baseline[var_name]
+
+/// Does nothing but read the stored variables of a given occupation as it should exist in either the config or the codebase.
+/datum/controller/subsystem/job/proc/get_config_baseline_value(datum/job_config_type/config_datum, datum/job/occupation)
+	var/occupation_type = occupation.type
+	if(occupation_type != overflow_role)
+		return config_datum.get_current_value(occupation)
+
+	var/list/baseline = overflow_baselines[occupation_type]
+	if(!baseline)
+		stack_trace("Somehow didn't get a baseline for overflow role! Failing over to give the value as it exists on the config datum.")
+		return config_datum.get_current_value(occupation)
+
+	return config_datum.normalize_value(baseline[config_datum.datum_var_name])
 
 /datum/controller/subsystem/job/proc/setup_occupations()
 	name_occupations = list()
 	type_occupations = list()
+	overflow_baselines = list()
 
 	var/list/all_jobs = subtypesof(/datum/job)
 	if(!length(all_jobs))
@@ -180,7 +239,7 @@ SUBSYSTEM_DEF(job)
 					new_joinable_departments_by_type[department_type] = department
 				department.add_job(job)
 
-	sortTim(new_all_occupations, GLOBAL_PROC_REF(cmp_job_display_asc))
+	sortTim(new_all_occupations, GLOBAL_PROC_REF(cmp_job_display_with_departments_asc))
 	for(var/datum/job/job as anything in new_all_occupations)
 		if(!job.exp_granted_type)
 			continue
@@ -189,13 +248,13 @@ SUBSYSTEM_DEF(job)
 	sortTim(new_joinable_departments_by_type, GLOBAL_PROC_REF(cmp_department_display_asc), associative = TRUE)
 	for(var/department_type in new_joinable_departments_by_type)
 		var/datum/job_department/department = new_joinable_departments_by_type[department_type]
-		sortTim(department.department_jobs, GLOBAL_PROC_REF(cmp_job_display_asc))
+		sortTim(department.department_jobs, GLOBAL_PROC_REF(cmp_job_display_with_departments_asc))
 		new_joinable_departments += department
 		if(department.department_experience_type)
 			new_experience_jobs_map[department.department_experience_type] = department.department_jobs.Copy()
 
 	all_occupations = new_all_occupations
-	joinable_occupations = sortTim(new_joinable_occupations, GLOBAL_PROC_REF(cmp_job_display_asc))
+	joinable_occupations = sortTim(new_joinable_occupations, GLOBAL_PROC_REF(cmp_job_display_with_departments_asc))
 	joinable_departments = new_joinable_departments
 	joinable_departments_by_type = new_joinable_departments_by_type
 	experience_jobs_map = new_experience_jobs_map
@@ -206,6 +265,7 @@ SUBSYSTEM_DEF(job)
 
 
 /datum/controller/subsystem/job/proc/get_job(rank)
+	RETURN_TYPE(/datum/job)
 	if(!length(all_occupations))
 		setup_occupations()
 	return name_occupations[rank]
@@ -314,7 +374,6 @@ SUBSYSTEM_DEF(job)
 		if(!player?.mind)
 			continue
 		player.mind.set_assigned_role(get_job_type(/datum/job/unassigned))
-		player.mind.special_role = null
 	setup_occupations()
 	unassigned = list()
 	if(CONFIG_GET(flag/load_jobs_from_txt))
@@ -407,9 +466,8 @@ SUBSYSTEM_DEF(job)
 	SEND_SIGNAL(src, COMSIG_OCCUPATIONS_DIVIDED, pure, allow_all)
 
 	//Get the players who are ready
-	for(var/i in GLOB.new_player_list)
-		var/mob/dead/new_player/player = i
-		if(player.ready == PLAYER_READY_TO_PLAY && player.check_preferences() && player.mind && is_unassigned_job(player.mind.assigned_role))
+	for(var/mob/dead/new_player/player as anything in GLOB.new_player_list)
+		if(player.ready == PLAYER_READY_TO_PLAY && player.check_job_preferences(!pure) && player.mind && is_unassigned_job(player.mind.assigned_role))
 			unassigned += player
 
 	initial_players_to_assign = length(unassigned)
@@ -554,6 +612,11 @@ SUBSYSTEM_DEF(job)
 		if (BEOVERFLOW)
 			var/datum/job/overflow_role_datum = get_job_type(overflow_role)
 
+			if((overflow_role_datum.current_positions >= overflow_role_datum.spawn_positions) && overflow_role_datum.spawn_positions != -1)
+				job_debug("HU: Overflow role player cap reached, trying to reject: [player]")
+				try_reject_player(player)
+				return
+
 			if(check_job_eligibility(player, overflow_role_datum, debug_prefix = "HU", add_job_to_log = TRUE) != JOB_AVAILABLE)
 				job_debug("HU: Player cannot be overflow, trying to reject: [player]")
 				try_reject_player(player)
@@ -590,7 +653,7 @@ SUBSYSTEM_DEF(job)
 	job.announce_job(equipping)
 
 	if(player_client?.holder)
-		if(CONFIG_GET(flag/auto_deadmin_players) || (player_client.prefs?.toggles & DEADMIN_ALWAYS))
+		if(CONFIG_GET(flag/auto_deadmin_always) || (player_client.prefs?.toggles & DEADMIN_ALWAYS))
 			player_client.holder.auto_deadmin()
 		else
 			handle_auto_deadmin_roles(player_client, job.title)
@@ -691,15 +754,16 @@ SUBSYSTEM_DEF(job)
 	return 0
 
 /datum/controller/subsystem/job/proc/try_reject_player(mob/dead/new_player/player)
-	if(player.mind && player.mind.special_role)
-		job_debug("RJCT: Player unable to be rejected due to special_role, Player: [player], SpecialRole: [player.mind.special_role]")
-		return FALSE
+	for(var/datum/dynamic_ruleset/roundstart/ruleset in SSdynamic.queued_rulesets)
+		if(player.mind in ruleset.selected_minds)
+			job_debug("RJCT: Player unable to be rejected due to being selected by dynamic, Player: [player], Ruleset: [ruleset]")
+			return FALSE
 
 	job_debug("RJCT: Player rejected, Player: [player]")
 	unassigned -= player
 	if(!run_divide_occupation_pure)
 		to_chat(player, span_infoplain("<b>You have failed to qualify for any job you desired.</b>"))
-		player.ready = PLAYER_NOT_READY
+		player.unready()
 
 
 /datum/controller/subsystem/job/Recover()
@@ -719,13 +783,19 @@ SUBSYSTEM_DEF(job)
 
 /atom/proc/JoinPlayerHere(mob/joining_mob, buckle)
 	// By default, just place the mob on the same turf as the marker or whatever.
-	joining_mob.forceMove(get_turf(src))
+	// Set joining_mob as the new mob so subtypes can use it as a proper mob.
+	if(ispath(joining_mob))
+		joining_mob = new joining_mob(get_turf(src))
+	else
+		joining_mob.forceMove(get_turf(src))
+	return joining_mob
 
 /obj/structure/chair/JoinPlayerHere(mob/joining_mob, buckle)
-	. = ..()
+	var/mob/created_joining_mob = ..()
 	// Placing a mob in a chair will attempt to buckle it, or else fall back to default.
-	if(buckle && isliving(joining_mob))
-		buckle_mob(joining_mob, FALSE, FALSE)
+	if(buckle && isliving(created_joining_mob))
+		buckle_mob(created_joining_mob, FALSE, FALSE)
+	return created_joining_mob
 
 /datum/controller/subsystem/job/proc/send_to_late_join(mob/M, buckle = TRUE)
 	var/atom/destination
@@ -833,10 +903,10 @@ SUBSYSTEM_DEF(job)
 
 	var/paper = new /obj/item/folder/biscuit/confidential/spare_id_safe_code()
 	var/list/slots = list(
-		LOCATION_LPOCKET = ITEM_SLOT_LPOCKET,
-		LOCATION_RPOCKET = ITEM_SLOT_RPOCKET,
-		LOCATION_BACKPACK = ITEM_SLOT_BACKPACK,
-		LOCATION_HANDS = ITEM_SLOT_HANDS
+		LOCATION_LPOCKET,
+		LOCATION_RPOCKET,
+		LOCATION_BACKPACK,
+		LOCATION_HANDS,
 	)
 	var/where = new_captain.equip_in_one_of_slots(paper, slots, FALSE, indirect_action = TRUE) || "at your feet"
 
@@ -864,11 +934,12 @@ SUBSYSTEM_DEF(job)
 /// Assigns roles that are considered high priority, either due to dynamic needing to force a specific role for a specific ruleset
 /// or making sure roles critical to round progression exist where possible every shift.
 /datum/controller/subsystem/job/proc/assign_priority_positions()
-	job_debug("APP: Assigning Dynamic ruleset forced occupations: [length(dynamic_forced_occupations)]")
-	for(var/mob/new_player in dynamic_forced_occupations)
+	job_debug("APP: Assigning Dynamic ruleset forced occupations: [LAZYLEN(forced_occupations)]")
+	for(var/datum/mind/mind as anything in forced_occupations)
+		var/mob/dead/new_player = mind.current
 		// Eligibility checks already carried out as part of the dynamic ruleset trim_candidates proc.
 		// However no guarantee of game state between then and now, so don't skip eligibility checks on assign_role.
-		assign_role(new_player, get_job(dynamic_forced_occupations[new_player]))
+		assign_role(new_player, get_job_type(LAZYACCESS(forced_occupations, mind)))
 
 	// Get JP_HIGH department Heads of Staff in place. Indirectly useful for the Revolution ruleset to have as many Heads as possible.
 	job_debug("APP: Assigning all JP_HIGH head of staff roles.")
@@ -897,7 +968,13 @@ SUBSYSTEM_DEF(job)
 	// appear normal from the UI. By passing in JP_ANY, it will return all players that have the overflow job pref (which should be a toggle)
 	// set to any level.
 	var/list/overflow_candidates = find_occupation_candidates(overflow_datum, JP_ANY)
+	job_debug("OVRFLW: Attempting to assign the overflow role to [length(overflow_candidates)] players.")
 	for(var/mob/dead/new_player/player in overflow_candidates)
+		if((overflow_datum.current_positions >= overflow_datum.spawn_positions) && overflow_datum.spawn_positions != -1)
+			job_debug("OVRFLW: Overflow role cap reached, role only assigned to [overflow_datum.current_positions] players.")
+			job_debug("OVRFLW: Overflow Job is now full, Job: [overflow_datum], Positions: [overflow_datum.current_positions], Limit: [overflow_datum.spawn_positions]")
+			return
+
 		// Eligibility checks done as part of find_occupation_candidates, so skip them.
 		assign_role(player, get_job_type(overflow_role), do_eligibility_checks = FALSE)
 		job_debug("OVRFLW: Assigned overflow to player: [player]")
@@ -927,7 +1004,7 @@ SUBSYSTEM_DEF(job)
 		job_debug("[debug_prefix]: Player has no mind, Player: [player][add_job_to_log ? ", Job: [possible_job]" : ""]")
 		return JOB_UNAVAILABLE_GENERIC
 
-	if(possible_job.title in player.mind.restricted_roles)
+	if(possible_job.title in LAZYACCESS(prevented_occupations, player.mind))
 		job_debug("[debug_prefix] Error: [get_job_unavailable_error_message(JOB_UNAVAILABLE_ANTAG_INCOMPAT, possible_job.title)], Player: [player][add_job_to_log ? ", Job: [possible_job]" : ""]")
 		return JOB_UNAVAILABLE_ANTAG_INCOMPAT
 
@@ -946,7 +1023,8 @@ SUBSYSTEM_DEF(job)
 		return JOB_UNAVAILABLE_BANNED
 
 	// Check for character age
-	if(possible_job.required_character_age > player.client.prefs.read_preference(/datum/preference/numeric/age) && possible_job.required_character_age != null)
+	var/client/player_client = GET_CLIENT(player)
+	if(isnum(possible_job.required_character_age) && possible_job.required_character_age > player_client.prefs.read_preference(/datum/preference/numeric/age))
 		job_debug("[debug_prefix] Error: [get_job_unavailable_error_message(JOB_UNAVAILABLE_AGE)], Player: [player][add_job_to_log ? ", Job: [possible_job]" : ""]")
 		return JOB_UNAVAILABLE_AGE
 

@@ -107,7 +107,7 @@
 	if(iscyborg(user) && atom_source.Adjacent(user))
 		dust_mob(source, user, cause = "cyborg attack")
 		return
-	if(isaicamera(user))
+	if(iscameramob(user))
 		return
 	if(islarva(user))
 		dust_mob(source, user, cause = "larva attack")
@@ -130,7 +130,7 @@
 			)
 			return
 
-		var/obj/item/organ/internal/tongue/licking_tongue = user.get_organ_slot(ORGAN_SLOT_TONGUE)
+		var/obj/item/organ/tongue/licking_tongue = user.get_organ_slot(ORGAN_SLOT_TONGUE)
 		if(licking_tongue)
 			dust_mob(source, user,
 				span_danger("As [user] hesitantly leans in and licks [atom_source] everything goes silent before [user.p_their()] body starts to glow and burst into flames before flashing to ash!"),
@@ -165,10 +165,7 @@
 		var/obj/item/cigarette/cig = item
 		var/clumsy = HAS_TRAIT(user, TRAIT_CLUMSY)
 		if(clumsy)
-			var/which_hand = BODY_ZONE_L_ARM
-			if(!(user.active_hand_index % 2))
-				which_hand = BODY_ZONE_R_ARM
-			var/obj/item/bodypart/dust_arm = user.get_bodypart(which_hand)
+			var/obj/item/bodypart/dust_arm = user.get_active_hand()
 			dust_arm.dismember()
 			user.visible_message(span_danger("The [item] flashes out of existence on contact with \the [atom_source], resonating with a horrible sound..."),\
 				span_danger("Oops! The [item] flashes out of existence on contact with \the [atom_source], taking your arm with it! That was clumsy of you!"))
@@ -176,18 +173,17 @@
 			consume(atom_source, dust_arm)
 			qdel(item)
 			return
-		if(cig.lit || user.combat_mode)
+		if(user.combat_mode || !cig.attempt_light(user, item, ""))
 			user.visible_message(span_danger("A hideous sound echoes as [item] is ashed out on contact with \the [atom_source]. That didn't seem like a good idea..."))
 			playsound(atom_source, 'sound/effects/supermatter.ogg', 150, TRUE)
 			consume(atom_source, item)
-			radiation_pulse(atom_source, max_range = 3, threshold = 0.1, chance = 50)
+			radiation_pulse(atom_source, max_range = 3, threshold = 0.1, chance = 50, can_propogate = TRUE)
 			return
 		else
-			cig.light()
 			user.visible_message(span_danger("As [user] lights \their [item] on \the [atom_source], silence fills the room..."),\
 				span_danger("Time seems to slow to a crawl as you touch \the [atom_source] with \the [item].</span>\n<span class='notice'>\The [item] flashes alight with an eerie energy as you nonchalantly lift your hand away from \the [atom_source]. Damn."))
 			playsound(atom_source, 'sound/effects/supermatter.ogg', 50, TRUE)
-			radiation_pulse(atom_source, max_range = 1, threshold = 0, chance = 100)
+			radiation_pulse(atom_source, max_range = 1, threshold = 0, chance = 100, can_propogate = TRUE)
 			return
 
 	if(user.dropItemToGround(item))
@@ -198,7 +194,7 @@
 		consume(atom_source, item)
 		playsound(get_turf(atom_source), 'sound/effects/supermatter.ogg', 50, TRUE)
 
-		radiation_pulse(atom_source, max_range = 3, threshold = 0.1, chance = 50)
+		radiation_pulse(atom_source, max_range = 3, threshold = 0.1, chance = 50, can_propogate = TRUE)
 		return
 
 	if(atom_source.Adjacent(user)) //if the item is stuck to the person, kill the person too instead of eating just the item.
@@ -299,6 +295,8 @@
 	var/object_size = 0
 	var/matter_increase = 0
 	var/damage_increase = 0
+	var/radiation_range = 6
+	var/effects_calculated = FALSE
 
 	if(isliving(consumed_object))
 		var/mob/living/consumed_mob = consumed_object
@@ -309,15 +307,15 @@
 		if(istype(consumed_mob, /mob/living/basic/parrot/poly)) // Dusting Poly creates a power surge
 			force_event(/datum/round_event_control/supermatter_surge/poly, "Poly's revenge")
 			notify_ghosts(
-				"[consumed_mob] has been dusted by [atom_source]!",
+				"[consumed_mob.real_name] has been dusted by [atom_source]!",
 				source = atom_source,
 				header = "Polytechnical Difficulties",
 			)
 		consumed_mob.dust(force = TRUE)
-		matter_increase += 100 * object_size
+		matter_increase += 100 * object_size * 2
 		if(is_clown_job(consumed_mob.mind?.assigned_role))
-			damage_increase += rand(-30, 30) // HONK
-		consume_returns(matter_increase, damage_increase)
+			damage_increase += rand(-30, 30) * 2 // HONK
+		effects_calculated = TRUE
 	else if(isobj(consumed_object))
 		if(!iseffect(consumed_object))
 			var/suspicion = ""
@@ -325,8 +323,24 @@
 				suspicion = "last touched by [consumed_object.fingerprintslast]"
 				message_admins("[atom_source] has consumed [consumed_object], [suspicion] [ADMIN_JMP(atom_source)].")
 			atom_source.investigate_log("has consumed [consumed_object] - [suspicion].", INVESTIGATE_ENGINE)
+
+		var/is_nuke = FALSE
+		if (consumed_object.type == /obj/item/nuke_core) // No subtypes, the supermatter sliver shouldn't trigger this
+			is_nuke = TRUE
+		else if (istype(consumed_object, /obj/machinery/nuclearbomb))
+			var/obj/machinery/nuclearbomb/bomb = consumed_object
+			is_nuke = !!bomb.core
+
+		if (is_nuke)
+			object_size = 10
+			radiation_range *= 2
+			matter_increase += 10000
+			damage_increase += 110
+			effects_calculated = TRUE
+
 		qdel(consumed_object)
-	if(!iseffect(consumed_object) && !isliving(consumed_object))
+
+	if(!iseffect(consumed_object) && !effects_calculated)
 		if(isitem(consumed_object))
 			var/obj/item/consumed_item = consumed_object
 			object_size = consumed_item.w_class
@@ -335,14 +349,12 @@
 			matter_increase += min(0.5 * consumed_object.max_integrity, 1000)
 
 	//Some poor sod got eaten, go ahead and irradiate people nearby.
-	radiation_pulse(atom_source, max_range = 6, threshold = 1.2 / max(object_size, 1), chance = 10 * object_size)
+	radiation_pulse(atom_source, max_range = radiation_range, threshold = 1.2 / max(object_size, 1), chance = 10 * object_size, can_propogate = TRUE)
 	for(var/mob/living/near_mob in range(10))
 		atom_source.investigate_log("has irradiated [key_name(near_mob)] after consuming [consumed_object].", INVESTIGATE_ENGINE)
-		if (HAS_TRAIT(near_mob, TRAIT_RADIMMUNE) || issilicon(near_mob))
+		if(!SSradiation.can_irradiate_human_basic(near_mob))
 			continue
-		if(ishuman(near_mob) && SSradiation.wearing_rad_protected_clothing(near_mob))
-			continue
-		if(near_mob in view())
+		if(near_mob in viewers())
 			near_mob.show_message(span_danger("As \the [atom_source] slowly stops resonating, you find your skin covered in new radiation burns."), MSG_VISUAL,
 				span_danger("The unearthly ringing subsides and you find your skin covered in new radiation burns."), MSG_AUDIBLE)
 		else

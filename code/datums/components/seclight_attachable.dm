@@ -99,6 +99,7 @@
 	RegisterSignal(parent, COMSIG_ATOM_EXAMINE, PROC_REF(on_examine))
 	RegisterSignal(parent, COMSIG_ATOM_SABOTEUR_ACT, PROC_REF(on_hit_by_saboteur))
 	RegisterSignal(parent, COMSIG_QDELETING, PROC_REF(on_parent_deleted))
+	RegisterSignal(parent, COMSIG_ATOM_EMP_ACT, PROC_REF(on_emp_act))
 
 /datum/component/seclite_attachable/UnregisterFromParent()
 	UnregisterSignal(parent, list(
@@ -112,6 +113,7 @@
 		COMSIG_ATOM_EXAMINE,
 		COMSIG_ATOM_SABOTEUR_ACT,
 		COMSIG_QDELETING,
+		COMSIG_ATOM_EMP_ACT,
 	))
 
 /// Sets a new light as our current light for our parent.
@@ -212,7 +214,7 @@
 	return COMPONENT_ACTION_HANDLED
 
 /// Signal proc for [COMSIG_ATOM_ATTACKBY] that allows a user to attach a seclite by hitting our parent with it.
-/datum/component/seclite_attachable/proc/on_attackby(obj/item/source, obj/item/attacking_item, mob/attacker, params)
+/datum/component/seclite_attachable/proc/on_attackby(obj/item/source, obj/item/attacking_item, mob/attacker, list/modifiers)
 	SIGNAL_HANDLER
 
 	if(!is_type_in_typecache(attacking_item, valid_lights))
@@ -273,8 +275,8 @@
 
 	var/overlay_state = "[light_overlay][light.light_on ? "_on":""]"
 	var/mutable_appearance/flashlight_overlay = mutable_appearance(light_overlay_icon, overlay_state)
-	flashlight_overlay.pixel_x = overlay_x
-	flashlight_overlay.pixel_y = overlay_y
+	flashlight_overlay.pixel_w = overlay_x
+	flashlight_overlay.pixel_z = overlay_y
 	overlays += flashlight_overlay
 
 /// Signal proc for [COMSIG_ATOM_UPDATE_ICON_STATE] that updates our parent's icon state, if we have one.
@@ -302,3 +304,13 @@
 	. = light.on_saboteur(source, disrupt_duration)
 	update_light()
 	return .
+
+/datum/component/seclite_attachable/proc/on_emp_act(datum/source, severity, protection)
+	SIGNAL_HANDLER
+
+	if(protection & EMP_PROTECT_SELF)
+		return
+
+	if(light)
+		light.emp_act(severity)
+		update_light()

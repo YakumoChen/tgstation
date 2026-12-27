@@ -32,7 +32,7 @@
 	description = "A scientist needs vermin to test on, use the cytology equipment to grow some of these simple critters!"
 	total_requirement = 3
 	max_requirement_per_type = 2
-	possible_types = list(/mob/living/basic/cockroach, /mob/living/basic/mouse)
+	possible_types = list(/mob/living/basic/cockroach, /mob/living/basic/mouse, /mob/living/basic/snail)
 
 /datum/experiment/scanning/random/cytology/medium
 	name = "Advanced Cytology Scanning Experiment"
@@ -89,7 +89,7 @@
 	sanitized_misc = TRUE
 	sanitized_reactions = TRUE
 	require_all = FALSE
-	required_reactions = list(/datum/gas_reaction/h2fire, /datum/gas_reaction/tritfire)
+	required_reactions = list(/datum/gas_reaction/standard/h2fire, /datum/gas_reaction/standard/tritfire)
 
 /datum/experiment/ordnance/explosive/nobliumbomb
 	name = "Noblium Explosives"
@@ -99,7 +99,7 @@
 	experiment_proper = TRUE
 	sanitized_misc = TRUE
 	sanitized_reactions = TRUE
-	required_reactions = list(/datum/gas_reaction/nobliumformation)
+	required_reactions = list(/datum/gas_reaction/standard/nobliumformation)
 
 /datum/experiment/ordnance/explosive/pressurebomb
 	name = "Reactionless Explosives"
@@ -144,7 +144,7 @@
 
 /datum/experiment/scanning/random/material/meat
 	name = "Biological Material Scanning Experiment"
-	description = "They told us we couldn't make chairs out of every material in the world. You're here to prove those nay-sayers wrong."
+	description = "They told us we couldn't make chairs out of every material in the world. You're here to prove those naysayers wrong."
 	possible_material_types = list(/datum/material/meat)
 
 /datum/experiment/scanning/random/material/easy
@@ -348,7 +348,7 @@
 	. = ..()
 	if (!.)
 		return
-	if(!check.dna.mutations.len)
+	if(!LAZYLEN(check.dna.mutations))
 		return FALSE
 	return TRUE
 
@@ -429,7 +429,7 @@
 	. = ..()
 	if (!.)
 		return
-	var/obj/item/organ/internal/brain/scanned_brain = check.get_organ_slot(ORGAN_SLOT_BRAIN)
+	var/obj/item/organ/brain/scanned_brain = check.get_organ_slot(ORGAN_SLOT_BRAIN)
 	if (isnull(scanned_brain))
 		experiment_handler.announce_message("Subject is brainless!")
 		return FALSE
@@ -450,9 +450,7 @@
 	. = ..()
 	if (!.)
 		return
-	if (isandroid(check))
-		return TRUE
-	if (check.organs < 6 || check.bodyparts < 6)
+	if (length(check.get_missing_limbs()) > 1)
 		return FALSE
 
 	var/static/list/augmented_organ_slots = list(
@@ -463,13 +461,25 @@
 		ORGAN_SLOT_LIVER,
 		ORGAN_SLOT_STOMACH,
 	)
+
+	// some species don't need a stomach, lungs, heart or liver. This is the case for androids, which are fully augged humies with a few extra quirks.
+	var/organs_left_to_check = length(augmented_organ_slots)
+	for(var/skip_organ_trait in list(TRAIT_NOHUNGER, TRAIT_NOBREATH, TRAIT_NOBLOOD, TRAIT_LIVERLESS_METABOLISM))
+		if(HAS_TRAIT(check, skip_organ_trait))
+			organs_left_to_check--
+
 	for (var/obj/item/organ/organ as anything in check.organs)
 		if (!(organ.slot in augmented_organ_slots))
 			continue
 		if (!IS_ROBOTIC_ORGAN(organ))
 			return FALSE
-	for (var/obj/item/bodypart/bodypart as anything in check.bodyparts)
-		if (bodypart.bodytype != BODYTYPE_ROBOTIC)
+		organs_left_to_check--
+
+	if(organs_left_to_check > 0) //we're missing some organs like ears, eyes, liver etc.
+		return FALSE
+
+	for (var/obj/item/bodypart/bodypart as anything in check.get_bodyparts())
+		if (!IS_ROBOTIC_LIMB(bodypart))
 			return FALSE
 	return TRUE
 

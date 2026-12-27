@@ -9,9 +9,12 @@
 	anchored = FALSE
 	layer = ABOVE_OBJ_LAYER
 	interaction_flags_click = NEED_DEXTERITY
+	damage_deflection = 11
 
 	///Stores the gas mixture of the portable component. Don't access this directly, use return_air() so you support the temporary processing it provides
 	var/datum/gas_mixture/air_contents
+	///Stores the gas mixture in string form for map loading and saving
+	var/initial_gas_mix
 	///Stores the reference of the connecting port
 	var/obj/machinery/atmospherics/components/unary/portables_connector/connected_port
 	///Stores the reference of the tank the machine is holding
@@ -41,11 +44,21 @@
 	fire = 60
 	acid = 30
 
+/obj/machinery/portable_atmospherics/get_save_vars()
+	. = ..()
+	var/datum/gas_mixture/gasmix = air_contents
+	initial_gas_mix = gasmix.to_string()
+	. += NAMEOF(src, initial_gas_mix)
+	return .
+
 /obj/machinery/portable_atmospherics/Initialize(mapload)
 	. = ..()
-	air_contents = new
+	if(initial_gas_mix)
+		air_contents = SSair.parse_gas_string(initial_gas_mix)
+	else
+		air_contents = new
+		air_contents.temperature = T20C
 	air_contents.volume = volume
-	air_contents.temperature = T20C
 	SSair.start_processing_machine(src)
 	AddElement(/datum/element/climbable, climb_time = 3 SECONDS, climb_stun = 3 SECONDS)
 	AddElement(/datum/element/elevation, pixel_shift = 8)
@@ -62,8 +75,10 @@
 	return ..()
 
 /obj/machinery/portable_atmospherics/Destroy()
-	disconnect()
+	disconnect(destroyed = TRUE)
 	air_contents = null
+	if(holding)
+		unregister_holding()
 	SSair.stop_processing_machine(src)
 
 	return ..()
@@ -181,12 +196,15 @@
 /**
  * Allow the portable machine to be disconnected from the connector
  */
-/obj/machinery/portable_atmospherics/proc/disconnect()
+/obj/machinery/portable_atmospherics/proc/disconnect(destroyed = FALSE)
 	if(!connected_port)
 		return FALSE
-	set_anchored(FALSE)
 	connected_port.connected_device = null
 	connected_port = null
+	if (destroyed)
+		return TRUE
+
+	set_anchored(FALSE)
 	pixel_x = 0
 	pixel_y = 0
 
@@ -220,7 +238,7 @@
 		return FALSE
 	if(!user)
 		return FALSE
-	if(!user.transferItemToLoc(new_tank, src))
+	if(new_tank && !user.transferItemToLoc(new_tank, src))
 		return FALSE
 
 	if(holding && new_tank)//for when we are actually switching tanks
@@ -230,7 +248,8 @@
 		UnregisterSignal(holding, COMSIG_QDELETING)
 		holding = new_tank
 		RegisterSignal(holding, COMSIG_QDELETING, PROC_REF(unregister_holding))
-		playsound(src, list(insert_sound,remove_sound), sound_vol)
+		playsound(src, insert_sound, sound_vol)
+		playsound(src, remove_sound, sound_vol)
 	else if(holding)//we remove a tank
 		investigate_log("had its internal [holding] removed by [key_name(user)].", INVESTIGATE_ATMOS)
 		to_chat(user, span_notice("You remove [holding] from [src]."))
@@ -252,10 +271,14 @@
 	update_appearance()
 	return TRUE
 
-/obj/machinery/portable_atmospherics/attackby(obj/item/item, mob/user, params)
-	if(istype(item, /obj/item/tank))
-		return replace_tank(user, FALSE, item)
-	return ..()
+/obj/machinery/portable_atmospherics/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(!istype(tool, /obj/item/tank))
+		return NONE
+
+	if(!replace_tank(user, FALSE, tool))
+		return ITEM_INTERACT_BLOCKING
+
+	return ITEM_INTERACT_SUCCESS
 
 /obj/machinery/portable_atmospherics/wrench_act(mob/living/user, obj/item/wrench)
 	if(machine_stat & BROKEN)
@@ -286,13 +309,20 @@
 	investigate_log("was connected to [possible_port] by [key_name(user)].", INVESTIGATE_ATMOS)
 	return TRUE
 
+/obj/machinery/portable_atmospherics/atom_break(damage_flag)
+	. = ..()
+	damage_deflection = 0
+
+/obj/machinery/portable_atmospherics/atom_fix()
+	. = ..()
+	damage_deflection = initial(damage_deflection)
+
 /obj/machinery/portable_atmospherics/attacked_by(obj/item/item, mob/user)
-	if(item.force < 10 && !(machine_stat & BROKEN))
-		take_damage(0)
+	. = ..()
+	if(. <= 0)
 		return
 	investigate_log("was smacked with \a [item] by [key_name(user)].", INVESTIGATE_ATMOS)
-	add_fingerprint(user)
-	return ..()
+	add_hiddenprint(user)
 
 /// Holding tanks can get to zero integrity and be destroyed without other warnings due to pressure change.
 /// This checks for that case and removes our reference to it.

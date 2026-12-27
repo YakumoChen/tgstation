@@ -19,10 +19,10 @@
 		/mob/living/basic/mining/goliath,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/brain/goliath,
-		/obj/item/organ/internal/eyes/night_vision/goliath,
-		/obj/item/organ/internal/heart/goliath,
-		/obj/item/organ/internal/lungs/lavaland/goliath,
+		/obj/item/organ/brain/goliath,
+		/obj/item/organ/eyes/night_vision/goliath,
+		/obj/item/organ/heart/goliath,
+		/obj/item/organ/lungs/lavaland/goliath,
 	)
 	infusion_desc = "armored tendril-like"
 	tier = DNA_MUTANT_TIER_ONE
@@ -43,19 +43,20 @@
 		/mob/living/basic/carp,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/brain/carp,
-		/obj/item/organ/internal/heart/carp,
-		/obj/item/organ/internal/lungs/carp,
-		/obj/item/organ/internal/tongue/carp,
+		/obj/item/organ/brain/carp,
+		/obj/item/organ/fangs/carp,
+		/obj/item/organ/heart/carp,
+		/obj/item/organ/lungs/carp,
+		/obj/item/organ/tongue/carp,
 	)
 	infusion_desc = "nomadic"
 	tier = DNA_MUTANT_TIER_ONE
 	status_effect_type = /datum/status_effect/organ_set_bonus/carp
 
-/datum/infuser_entry/rat
-	name = "Rat"
+/datum/infuser_entry/mouse
+	name = "Mouse"
 	infuse_mob_name = "rodent"
-	desc = "Frail, small, positively cheesed to face the world. Easy to stuff yourself full of rat DNA, but perhaps not the best choice?"
+	desc = "Frail, small, positively cheesed to face the world. Easy to stuff yourself full of mouse DNA, but perhaps not the best choice?"
 	threshold_desc = "you become lithe enough to crawl through ventilation."
 	qualities = list(
 		"cheesy lines",
@@ -67,14 +68,16 @@
 		/obj/item/food/deadmouse,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/eyes/night_vision/rat,
-		/obj/item/organ/internal/heart/rat,
-		/obj/item/organ/internal/stomach/rat,
-		/obj/item/organ/internal/tongue/rat,
+		/obj/item/organ/eyes/night_vision/mouse,
+		/obj/item/organ/heart/mouse,
+		/obj/item/organ/stomach/mouse,
+		/obj/item/organ/tongue/mouse,
+		/obj/item/organ/tail/mouse,
+		/obj/item/organ/ears/mouse,
 	)
 	infusion_desc = "skittish"
 	tier = DNA_MUTANT_TIER_ONE
-	status_effect_type = /datum/status_effect/organ_set_bonus/rat
+	status_effect_type = /datum/status_effect/organ_set_bonus/mouse
 
 /datum/infuser_entry/roach
 	name = "Roach"
@@ -97,10 +100,10 @@
 		/mob/living/basic/cockroach,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/heart/roach,
-		/obj/item/organ/internal/stomach/roach,
-		/obj/item/organ/internal/liver/roach,
-		/obj/item/organ/internal/appendix/roach,
+		/obj/item/organ/heart/roach,
+		/obj/item/organ/stomach/roach,
+		/obj/item/organ/liver/roach,
+		/obj/item/organ/appendix/roach,
 	)
 	infusion_desc = "kafkaesque" // Gregor Samsa !!
 	tier = DNA_MUTANT_TIER_ONE
@@ -128,13 +131,39 @@
 		/obj/item/fish,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/lungs/fish,
-		/obj/item/organ/internal/stomach/fish,
-		/obj/item/organ/external/tail/fish,
+		/obj/item/organ/lungs/fish,
+		/obj/item/organ/stomach/fish,
+		/obj/item/organ/tail/fish,
 	)
 	infusion_desc = "piscine"
 	tier = DNA_MUTANT_TIER_ONE
 	status_effect_type = /datum/status_effect/organ_set_bonus/fish
+
+/datum/infuser_entry/fish/get_output_organs(mob/living/carbon/human/target, obj/item/fish/infused_from)
+	if(!istype(infused_from))
+		return ..()
+
+	///Get a list of possible alternatives to the standard fish infusion. We prioritize special infusions over it.
+	var/list/possible_alt_infusions = list()
+	for(var/type in infused_from.fish_traits)
+		var/datum/fish_trait/trait = GLOB.fish_traits[type]
+		if(!trait.infusion_entry)
+			continue
+		var/datum/infuser_entry/entry = GLOB.infuser_entries[trait.infusion_entry]
+		for(var/organ in entry.output_organs)
+			if(!target.get_organ_by_type(organ))
+				possible_alt_infusions |= entry
+				break
+
+	if(length(possible_alt_infusions))
+		var/datum/infuser_entry/chosen = pick(possible_alt_infusions)
+		return chosen.get_output_organs(target, infused_from)
+
+	var/list/organs = ..()
+	if(infused_from.required_fluid_type == AQUARIUM_FLUID_AIR || HAS_TRAIT(infused_from, TRAIT_FISH_AMPHIBIOUS))
+		organs -= /obj/item/organ/lungs/fish
+	return organs
+
 
 /datum/infuser_entry/squid
 	name = "Ink Production"
@@ -146,8 +175,9 @@
 		"spit ink to blind foes",
 	)
 	output_organs = list(
-		/obj/item/organ/internal/tongue/inky
+		/obj/item/organ/tongue/fish/inky
 	)
+	unreachable_effect = TRUE
 	tier = DNA_MUTANT_TIER_ONE
 
 /datum/infuser_entry/ttx_healing
@@ -161,7 +191,7 @@
 		"drink like a fish",
 	)
 	output_organs = list(
-		/obj/item/organ/internal/liver/fish
+		/obj/item/organ/liver/fish
 	)
 	tier = DNA_MUTANT_TIER_ONE
 	unreachable_effect = TRUE
@@ -182,9 +212,50 @@
 		/mob/living/basic/crab,
 	)
 	output_organs = list(
-		/obj/item/organ/internal/lungs/fish/amphibious,
+		/obj/item/organ/lungs/fish/amphibious,
 	)
 	infusion_desc = "semi-aquatic"
 	tier = DNA_MUTANT_TIER_ONE
 	unreachable_effect = TRUE
 	status_effect_type = /datum/status_effect/organ_set_bonus/fish
+
+/datum/infuser_entry/stoat
+	name = "Stoat"
+	infuse_mob_name = "stoat"
+	desc = "We looked at a stoat, and begin to admire its fearless nature, hunting animals much larger than itself head on. \
+		This kind of action is what we need on the corporate ladder."
+	threshold_desc = "become fearless, dodging attacks from larger opponents"
+	qualities = list(
+		"a snout!",
+		"really tall",
+		"better senses, weaker organs",
+		"instinctively want to be alone",
+		"ferocious bites - especially when grappling",
+		"rodents and eggs look very tasty... but anything plant does not",
+	)
+	input_obj_or_mob = list(
+		/mob/living/basic/stoat,
+	)
+	output_organs = list(
+		/obj/item/organ/eyes/stoat,
+		/obj/item/organ/ears/stoat,
+		/obj/item/organ/fangs/stoat,
+		/obj/item/organ/heart/stoat,
+		/obj/item/organ/tongue/stoat,
+		/obj/item/organ/snout/stoat,
+	)
+	infusion_desc = "ermine"
+	tier = DNA_MUTANT_TIER_ONE
+	status_effect_type = /datum/status_effect/organ_set_bonus/stoat
+
+/datum/infuser_entry/stoat/get_output_organs(mob/living/carbon/human/target, atom/movable/infused_from)
+	// eyes and ears are low priority, infuse them last
+	var/datum/status_effect/organ_set_bonus/stoat/organ_tracker = target.has_status_effect(__IMPLIED_TYPE__)
+	if(organ_tracker?.organs < 3)
+		return list(
+			/obj/item/organ/heart/stoat,
+			/obj/item/organ/tongue/stoat,
+			/obj/item/organ/snout/stoat,
+		)
+
+	return ..()

@@ -8,24 +8,24 @@
 	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_PRIDE
 	no_equip_flags = ITEM_SLOT_MASK | ITEM_SLOT_OCLOTHING | ITEM_SLOT_GLOVES | ITEM_SLOT_FEET | ITEM_SLOT_ICLOTHING | ITEM_SLOT_SUITSTORE
 	inherent_traits = list(
-		TRAIT_NO_UNDERWEAR,
-		TRAIT_RESISTCOLD,
+		TRAIT_NEVER_WOUNDED,
+		TRAIT_NOBLOOD,
 		TRAIT_NOBREATH,
-		TRAIT_RESISTHIGHPRESSURE,
-		TRAIT_RESISTLOWPRESSURE,
-		TRAIT_RADIMMUNE,
-		TRAIT_VIRUSIMMUNE,
-		TRAIT_PIERCEIMMUNE,
+		TRAIT_NODISMEMBER,
 		TRAIT_NODISMEMBER,
 		TRAIT_NOHUNGER,
-		TRAIT_NOBLOOD,
 		TRAIT_NO_DNA_COPY,
-		TRAIT_NODISMEMBER,
-		TRAIT_NEVER_WOUNDED,
+		TRAIT_NO_UNDERWEAR,
+		TRAIT_PIERCEIMMUNE,
+		TRAIT_RESISTCOLD,
+		TRAIT_RESISTHIGHPRESSURE,
+		TRAIT_RESISTLOWPRESSURE,
+		TRAIT_UNBOTHERED_BY_RADIATION,
+		TRAIT_VIRUSIMMUNE,
 	)
 
-	mutantheart = /obj/item/organ/internal/heart/nightmare
-	mutantbrain = /obj/item/organ/internal/brain/shadow/nightmare
+	mutantheart = /obj/item/organ/heart/nightmare
+	mutantbrain = /obj/item/organ/brain/shadow/nightmare
 	bodypart_overrides = list(
 		BODY_ZONE_L_ARM = /obj/item/bodypart/arm/left/shadow/nightmare,
 		BODY_ZONE_R_ARM = /obj/item/bodypart/arm/right/shadow/nightmare,
@@ -35,7 +35,7 @@
 		BODY_ZONE_CHEST = /obj/item/bodypart/chest/shadow,
 	)
 
-/datum/species/shadow/nightmare/on_species_gain(mob/living/carbon/C, datum/species/old_species)
+/datum/species/shadow/nightmare/on_species_gain(mob/living/carbon/C, datum/species/old_species, pref_load, regenerate_icons)
 	. = ..()
 
 	C.fully_replace_character_name(null, pick(GLOB.nightmare_names))

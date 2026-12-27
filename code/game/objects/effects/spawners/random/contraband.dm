@@ -18,11 +18,17 @@
 		/obj/item/storage/pill_bottle/lsd = 10,
 		/obj/item/storage/pill_bottle/aranesp = 10,
 		/obj/item/storage/pill_bottle/stimulant = 10,
+		/obj/item/food/drug/saturnx = 5,
+		/obj/item/food/drug/meth_crystal = 5,
+		/obj/item/food/drug/opium = 5,
+		/obj/item/reagent_containers/cup/blastoff_ampoule = 5,
+		/obj/item/food/drug/moon_rock = 5,
 		/obj/item/storage/fancy/cigarettes/cigpack_syndicate = 10,
 		/obj/item/storage/fancy/cigarettes/cigpack_shadyjims = 10,
 		/obj/item/storage/box/donkpockets = 10,
 		/obj/effect/spawner/random/contraband/plus = 10,
-		/obj/item/reagent_containers/pill/maintenance = 5,
+		/obj/item/reagent_containers/applicator/pill/maintenance = 5,
+		/obj/item/survivalcapsule/fishing = 5,
 	)
 
 
@@ -39,9 +45,12 @@
 		/obj/item/reagent_containers/cup/bottle/thermite = 20,
 		/obj/item/restraints/legcuffs/beartrap = 10,
 		/obj/item/food/drug/saturnx = 5,
+		/obj/item/food/drug/meth_crystal = 5,
+		/obj/item/food/drug/opium = 5,
 		/obj/item/reagent_containers/cup/blastoff_ampoule = 5,
 		/obj/item/food/drug/moon_rock = 5,
 		/obj/item/grenade/empgrenade = 5,
+		/obj/item/survivalcapsule/fishing/hacked = 1,
 		/obj/effect/spawner/random/contraband/armory = 1,
 	)
 
@@ -71,9 +80,12 @@
 		/obj/item/food/drug/saturnx,
 		/obj/item/reagent_containers/cup/blastoff_ampoule,
 		/obj/item/food/drug/moon_rock,
+		/obj/item/food/drug/meth_crystal,
+		/obj/item/food/drug/opium,
 		/obj/item/storage/pill_bottle/happy,
 		/obj/item/storage/pill_bottle/lsd,
 		/obj/item/storage/pill_bottle/psicodine,
+		/obj/item/storage/box/flat/fentanylpatches,
 	)
 
 /obj/effect/spawner/random/contraband/permabrig_weapon
@@ -99,7 +111,7 @@
 		/obj/item/restraints/handcuffs,
 		/obj/item/paper/fluff/jobs/prisoner/letter,
 		/obj/item/storage/wallet/random,
-		/obj/item/modular_computer/pda,
+		/obj/item/modular_computer/pda/crew,
 		/obj/item/radio/off,
 	)
 
@@ -139,13 +151,17 @@
 /obj/effect/spawner/random/contraband/landmine
 	name = "landmine spawner"
 	loot = list(
-		/obj/effect/mine/explosive/light = 10,
-		/obj/effect/mine/explosive/flame = 10,
-		/obj/effect/mine/explosive/flash = 15,
-		/obj/effect/mine/explosive = 2,
+		/obj/item/mine/explosive/light = 10,
+		/obj/item/mine/explosive/flame = 10,
+		/obj/item/mine/explosive/flash = 15,
+		/obj/item/mine/explosive = 2,
 		/obj/item/restraints/legcuffs/beartrap/prearmed = 5, //not really a landmine, but still a good threat
-		/obj/effect/mine/shrapnel = 5,
+		/obj/item/mine/shrapnel = 5,
 	)
+
+/obj/effect/spawner/random/contraband/landmine/make_item(spawn_loc, type_path_to_make)
+	. = ..()
+	astype(., /obj/item/mine)?.set_armed(TRUE)
 
 /obj/effect/spawner/random/contraband/qm_rocket
 	name = "QMs dud rocket spawner"

@@ -3,8 +3,16 @@ GLOBAL_LIST_EMPTY(string_lists)
 /**
  * Caches lists with non-numeric stringify-able values (text or typepath).
  */
-/proc/string_list(list/values)
-	var/string_id = values.Join("-")
+/proc/string_list(list/values, key_by_refs = FALSE)
+	var/string_id
+	if(key_by_refs)
+		var/list/value_refs = list()
+		for(var/value in values)
+			value_refs += REF(value)
+		string_id = value_refs.Join("-")
+
+	else
+		string_id = values.Join("-")
 
 	. = GLOB.string_lists[string_id]
 
@@ -22,6 +30,7 @@ GLOBAL_LIST_EMPTY(string_lists)
 		stack_trace("The baseturfs list of [baseturf_holder] at [baseturf_holder.x], [baseturf_holder.y], [baseturf_holder.x] is [length(values)], it should never be this long, investigate. I've set baseturfs to a flashing wall as a visual queue")
 		baseturf_holder.ChangeTurf(/turf/closed/indestructible/baseturfs_ded, list(/turf/closed/indestructible/baseturfs_ded), flags = CHANGETURF_FORCEOP)
 		return string_list(list(/turf/closed/indestructible/baseturfs_ded)) //I want this reported god damn it
+
 	return string_list(values)
 
 /turf/closed/indestructible/baseturfs_ded

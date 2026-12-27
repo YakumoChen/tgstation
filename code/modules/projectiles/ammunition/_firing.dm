@@ -1,14 +1,23 @@
-/obj/item/ammo_casing/proc/fire_casing(atom/target, mob/living/user, params, distro, quiet, zone_override, spread, atom/fired_from)
-	distro += variance
-	var/targloc = get_turf(target)
+/**
+ * Fires the projectile within the casing
+ *
+ * * target: What do we shoot at
+ * * user: The mob who is firing the casing
+ * * params: Click params, passed all the way down
+ * * quiet: Whether the shot should be suppressed
+ * * zone_override: The zone to target, if any
+ * * spread: Spread applied to the shot from the gun itself, which we add onto from the casing's own variance
+ * * fired_from: The atom from which the shot is fired
+ */
+/obj/item/ammo_casing/proc/fire_casing(atom/target, mob/living/user, params, quiet, zone_override, spread, atom/fired_from)
+	var/turf/targloc = get_turf(target)
+	if(isnull(targloc) || isnull(get_turf(fired_from)))
+		return FALSE
 	ready_proj(target, user, quiet, zone_override, fired_from)
 	var/obj/projectile/thrown_proj
 	if(pellets == 1)
-		if(distro) //We have to spread a pixel-precision bullet. throw_proj was called before so angles should exist by now...
-			if(randomspread)
-				spread = round((rand() - 0.5) * distro)
-			else //Smart spread
-				spread = round(1 - 0.5) * distro
+		if(variance) //We have to spread a pixel-precision bullet. throw_proj was called before so angles should exist by now...
+			spread += round(((randomspread ? rand() : 1) - 0.5) * variance)
 		thrown_proj = throw_proj(target, targloc, user, params, spread, fired_from)
 		if(isnull(thrown_proj))
 			return FALSE
@@ -30,8 +39,8 @@
 			var/throwtarget = get_step(fired_from, get_dir(target, fired_from))
 			firer.safe_throw_at(throwtarget, 1, 2)
 	update_appearance()
-
-	SEND_SIGNAL(src, COMSIG_FIRE_CASING, target, user, fired_from, randomspread, spread, zone_override, params, distro, thrown_proj)
+	shot_timestamp = world.time
+	SEND_SIGNAL(src, COMSIG_FIRE_CASING, target, user, fired_from, randomspread, spread, zone_override, params, thrown_proj)
 
 	return TRUE
 
@@ -61,10 +70,12 @@
 		loaded_projectile.damage *= gun.projectile_damage_multiplier * integrity_mult
 		loaded_projectile.stamina *= gun.projectile_damage_multiplier * integrity_mult
 
+		loaded_projectile.speed *= gun.projectile_speed_multiplier * integrity_mult
+
 		loaded_projectile.wound_bonus += gun.projectile_wound_bonus
 		loaded_projectile.wound_bonus *= loaded_projectile.wound_bonus >= 0 ? 1 : 2 - integrity_mult
-		loaded_projectile.bare_wound_bonus += gun.projectile_wound_bonus
-		loaded_projectile.bare_wound_bonus *= loaded_projectile.bare_wound_bonus >= 0 ? 1 : 2 - integrity_mult
+		loaded_projectile.exposed_wound_bonus += gun.projectile_wound_bonus
+		loaded_projectile.exposed_wound_bonus *= loaded_projectile.exposed_wound_bonus >= 0 ? 1 : 2 - integrity_mult
 
 	if(tk_firing(user, fired_from))
 		loaded_projectile.ignore_source_check = TRUE
@@ -83,12 +94,12 @@
 	if(loaded_projectile.firer)
 		firing_dir = get_dir(fired_from, target)
 	if(!loaded_projectile.suppressed && firing_effect_type && !tk_firing(user, fired_from))
-		new firing_effect_type(get_turf(src), firing_dir)
+		new firing_effect_type(user || get_turf(src), firing_dir)
 
 	var/direct_target
 	if(target && curloc.Adjacent(targloc, target=targloc, mover=src)) //if the target is right on our location or adjacent (including diagonally if reachable) we'll skip the travelling code in the proj's fire()
 		direct_target = target
-	loaded_projectile.preparePixelProjectile(target, fired_from, params2list(params), spread)
+	loaded_projectile.aim_projectile(target, tk_firing(user, fired_from) ? fired_from : user, params2list(params), spread)
 	var/obj/projectile/loaded_projectile_cache = loaded_projectile
 	loaded_projectile = null
 	loaded_projectile_cache.fire(null, direct_target)

@@ -1,3 +1,4 @@
+#ifndef DISABLE_DREAMLUAU
 /proc/wrap_lua_get_var(datum/thing, var_name)
 	SHOULD_NOT_SLEEP(TRUE)
 	if(thing == world)
@@ -6,6 +7,17 @@
 		return global.vars[var_name]
 	if(thing.can_vv_get(var_name))
 		return thing.vars[var_name]
+
+/proc/wrap_lua_new(type, arguments)
+	SHOULD_NOT_SLEEP(TRUE)
+	if(!usr)
+		usr = GLOB.lua_usr
+	var/ret
+	if(usr)
+		ret = WrapAdminProcCall(GLOBAL_PROC, "_new", list(type, arguments))
+	else
+		ret = HandleUserlessProcCall(GLOBAL_PROC, "_new", list(type, arguments))
+	return ret
 
 /proc/wrap_lua_set_var(datum/thing_to_set, var_name, value)
 	SHOULD_NOT_SLEEP(TRUE)
@@ -46,3 +58,4 @@
 	var/result = list("status" = "print", "message" = print_message)
 	INVOKE_ASYNC(target_state, TYPE_PROC_REF(/datum/lua_state, log_result), result, TRUE)
 	log_lua("[target_state]: [print_message]")
+#endif

@@ -94,7 +94,7 @@
 /turf/open/chasm,
 /area/virtual_domain)
 "R" = (
-/obj/effect/mine/explosive/light,
+/obj/item/mine/explosive/light,
 /turf/open/indestructible/dark,
 /area/virtual_domain)
 "T" = (
@@ -114,7 +114,7 @@
 /turf/open/indestructible/dark,
 /area/virtual_domain)
 "X" = (
-/mob/living/simple_animal/hostile/zombie,
+/mob/living/basic/zombie,
 /turf/open/indestructible/dark,
 /area/virtual_domain)
 "Y" = (

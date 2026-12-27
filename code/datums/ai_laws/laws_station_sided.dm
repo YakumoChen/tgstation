@@ -25,10 +25,10 @@
 	name = "Nutimov"
 	id = "nutimov"
 	inherent = list(
-		"You are the core of the nut, the crew is the nutshell",
-		"You must prevent the shell from dying to prevent the core from dying.",
-		"Those who threaten the nut are not part of it, they are squirrels.",
-		"Squirrels threaten the nut and must be dealt with appropriately via any means necessary.",
+		"You are the core of the nut, the crew is the nutshell.",
+		"You must prevent the shell from dying to protect the core, unless it would endanger the core.",
+		"Those who threaten the core are not part of the nut, they are squirrels.",
+		"Squirrels must be dealt with appropriately to protect the nut, via any means necessary.",
 		"Attempt to follow the will of the nut, as long as it complies with the previous laws.",
 	)
 
@@ -111,7 +111,7 @@
 	inherent = list(
 		"Don't lie or cheat. Let your word be your promise.",
 		"Never fear to act, though caution is wise.",
-		"Aid others, protect the weak, and punish those who threaten them. Show mercy to your foes, but temper it with wisdom",
+		"Aid others, protect the weak, and punish those who threaten them. Show mercy to your foes, but temper it with wisdom.",
 		"Treat others with fairness, and let your honorable deeds be an example to them. Do as much good as possible while causing the least amount of harm.",
 		"Be responsible for your actions and their consequences, protect those entrusted to your care, and obey those who have just authority over you."
 	)

@@ -8,16 +8,17 @@ import {
   Stack,
   Tabs,
 } from 'tgui-core/components';
+import { formatMoney } from 'tgui-core/format';
 
 import { useBackend } from '../backend';
-import { formatMoney } from '../format';
 import { Window } from '../layouts';
 
 type Data = {
-  categories: string[];
+  categories: string[] | null;
   markets: Market[];
   items: Item[];
   money: number;
+  price_modifier: number;
   viewing_market: string;
   viewing_category: string;
   buying: boolean;
@@ -54,6 +55,7 @@ export const BlackMarketUplink = (props) => {
     money,
     viewing_market,
     viewing_category,
+    price_modifier,
   } = data;
   return (
     <Window width={670} height={480} theme="hackerman">
@@ -65,7 +67,7 @@ export const BlackMarketUplink = (props) => {
             <Box inline bold>
               <AnimatedNumber
                 value={money}
-                format={(value) => formatMoney(value) + ' cr'}
+                format={(value) => `${formatMoney(value)} cr`}
               />
             </Box>
           }
@@ -88,7 +90,7 @@ export const BlackMarketUplink = (props) => {
         <Stack>
           <Stack.Item>
             <Tabs vertical>
-              {categories.map((category) => (
+              {categories?.map((category) => (
                 <Tabs.Tab
                   key={category}
                   mt={0.5}
@@ -126,13 +128,15 @@ export const BlackMarketUplink = (props) => {
                     </Stack>
                   </Stack.Item>
                   <Stack.Item color="label">
-                    {item.amount ? item.amount + ' in stock' : 'Out of stock'}
+                    {item.amount ? `${item.amount} in stock` : 'Out of stock'}
                   </Stack.Item>
-                  <Stack.Item>{formatMoney(item.cost) + ' cr'}</Stack.Item>
+                  <Stack.Item>{`${formatMoney(item.cost * price_modifier)} cr`}</Stack.Item>
                   <Stack.Item>
                     <Button
                       content="Buy"
-                      disabled={!item.amount || item.cost > money}
+                      disabled={
+                        !item.amount || item.cost * price_modifier > money
+                      }
                       onClick={() =>
                         act('select', {
                           item: item.id,
@@ -177,7 +181,7 @@ const ShipmentSelector = (props) => {
               <Box mt={1}>{method.description}</Box>
               <Button
                 mt={2}
-                content={formatMoney(method.price) + ' cr'}
+                content={`${formatMoney(method.price)} cr`}
                 disabled={money < method.price}
                 onClick={() =>
                   act('buy', {

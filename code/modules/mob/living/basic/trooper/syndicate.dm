@@ -3,14 +3,14 @@
 	name = "Syndicate Operative"
 	desc = "Death to Nanotrasen."
 	faction = list(ROLE_SYNDICATE)
-	loot = list(/obj/effect/mob_spawn/corpse/human/syndicatesoldier)
+	corpse = /obj/effect/mob_spawn/corpse/human/syndicatesoldier
 	mob_spawner = /obj/effect/mob_spawn/corpse/human/syndicatesoldier
 
 /mob/living/basic/trooper/syndicate/space
 	name = "Syndicate Commando"
 	maxHealth = 170
 	health = 170
-	loot = list(/obj/effect/gibspawner/human)
+	corpse = /obj/effect/gibspawner/human
 	unsuitable_atmos_damage = 0
 	minimum_survivable_temperature = 0
 	mob_spawner = /obj/effect/mob_spawn/corpse/human/syndicatecommando
@@ -29,7 +29,7 @@
 /mob/living/basic/trooper/syndicate/melee //dude with a knife and no shields
 	melee_damage_lower = 15
 	melee_damage_upper = 15
-	loot = list(/obj/effect/gibspawner/human)
+	corpse = /obj/effect/gibspawner/human
 	attack_verb_continuous = "slashes"
 	attack_verb_simple = "slash"
 	attack_sound = 'sound/items/weapons/bladeslice.ogg'
@@ -37,9 +37,9 @@
 	r_hand = /obj/item/knife/combat/survival
 	var/projectile_deflect_chance = 0
 
-/mob/living/basic/trooper/syndicate/melee/bullet_act(obj/projectile/projectile)
+/mob/living/basic/trooper/syndicate/melee/projectile_hit(obj/projectile/hitting_projectile, def_zone, piercing_hit, blocked)
 	if(prob(projectile_deflect_chance))
-		visible_message(span_danger("[src] blocks [projectile] with its shield!"))
+		visible_message(span_danger("[src] blocks [hitting_projectile] with its shield!"))
 		return BULLET_ACT_BLOCK
 	return ..()
 
@@ -99,11 +99,11 @@
 ///////////////Guns////////////
 
 /mob/living/basic/trooper/syndicate/ranged
-	loot = list(/obj/effect/gibspawner/human)
+	corpse = /obj/effect/gibspawner/human
 	ai_controller = /datum/ai_controller/basic_controller/trooper/ranged
 	r_hand = /obj/item/gun/ballistic/automatic/pistol
 	/// Type of bullet we use
-	var/casingtype = /obj/item/ammo_casing/c9mm
+	var/obj/item/ammo_casing/casingtype = /obj/item/ammo_casing/c9mm
 	/// Sound to play when firing weapon
 	var/projectilesound = 'sound/items/weapons/gun/pistol/shot.ogg'
 	/// number of burst shots
@@ -122,10 +122,13 @@
 	)
 	if (ranged_cooldown <= 1 SECONDS)
 		AddComponent(/datum/component/ranged_mob_full_auto)
+	ai_controller.set_blackboard_key(BB_RANGED_CAN_SHOOT_METHOD, CAN_SHOOT_METHOD_LOSCHECK)
+	var/obj/projectile/myproj = initial(casingtype.projectile_type)
+	ai_controller.set_blackboard_key(BB_RANGED_PROJECTILE_MOVE_FLAGS, initial(myproj.pass_flags))
 
 /mob/living/basic/trooper/syndicate/ranged/infiltrator //shuttle loan event
 	projectilesound = 'sound/items/weapons/gun/smg/shot_suppressed.ogg'
-	loot = list(/obj/effect/mob_spawn/corpse/human/syndicatesoldier)
+	corpse = /obj/effect/mob_spawn/corpse/human/syndicatesoldier
 
 /mob/living/basic/trooper/syndicate/ranged/space
 	name = "Syndicate Commando"
@@ -159,12 +162,12 @@
 	name = "spaceport security"
 	desc = "Premier corporate security forces for all spaceports found along the Orion Trail."
 	faction = list(FACTION_ORION)
-	loot = list()
+	corpse = null
 
 /mob/living/basic/trooper/syndicate/ranged/smg/pilot //caravan ambush ruin
 	name = "Syndicate Salvage Pilot"
-	loot = list(/obj/effect/mob_spawn/corpse/human/syndicatepilot)
 	mob_spawner = /obj/effect/mob_spawn/corpse/human/syndicatepilot
+	corpse = /obj/effect/mob_spawn/corpse/human/syndicatepilot
 
 /mob/living/basic/trooper/syndicate/ranged/smg/space
 	name = "Syndicate Commando"
@@ -218,7 +221,8 @@
 	desc = "A small, twin-bladed machine capable of inflicting very deadly lacerations."
 	icon_state = "viscerator_attack"
 	icon_living = "viscerator_attack"
-	pass_flags = PASSTABLE | PASSMOB
+	density = FALSE
+	pass_flags = PASSTABLE | PASSMOB | PASSMACHINE | PASSFLAPS
 	combat_mode = TRUE
 	mob_biotypes = MOB_ROBOTIC
 	basic_mob_flags = DEL_ON_DEATH
@@ -231,7 +235,7 @@
 	melee_damage_lower = 15
 	melee_damage_upper = 15
 	wound_bonus = -10
-	bare_wound_bonus = 20
+	exposed_wound_bonus = 20
 	sharpness = SHARP_EDGED
 	obj_damage = 0
 	attack_verb_continuous = "cuts"

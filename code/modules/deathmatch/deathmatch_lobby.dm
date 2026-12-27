@@ -38,6 +38,7 @@
 		loadouts = GLOB.deathmatch_game.loadouts
 	add_player(player, loadouts[1], TRUE)
 	ui_interact(player)
+	addtimer(CALLBACK(src, PROC_REF(lobby_afk_probably)), 5 MINUTES) // being generous here
 
 /datum/deathmatch_lobby/Destroy(force, ...)
 	. = ..()
@@ -75,9 +76,8 @@
 
 /datum/deathmatch_lobby/proc/find_spawns_and_start_delay(datum/lazy_template/source, list/atoms)
 	SIGNAL_HANDLER
-	for(var/thing in atoms)
-		if(istype(thing, /obj/effect/landmark/deathmatch_player_spawn))
-			player_spawns += thing
+	for(var/obj/effect/landmark/deathmatch_player_spawn/spawn_point in atoms)
+		player_spawns += spawn_point
 
 	UnregisterSignal(source, COMSIG_LAZY_TEMPLATE_LOADED)
 	map.template_in_use = FALSE
@@ -90,8 +90,8 @@
 		playing = FALSE
 		return FALSE
 
-	for(var/modpath in modifiers)
-		GLOB.deathmatch_game.modifiers[modpath].on_start_game(src)
+	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+		GLOB.deathmatch_game.modifiers[modifier_path].on_start_game(src)
 
 	for (var/key in players)
 		var/mob/dead/observer/observer = players[key]["mob"]
@@ -118,8 +118,8 @@
 	announce(span_reallybig("GO!"))
 	if(length(modifiers))
 		var/list/modifier_names = list()
-		for(var/datum/deathmatch_modifier/modifier as anything in modifiers)
-			modifier_names += uppertext(initial(modifier.name))
+		for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+			modifier_names += uppertext(initial(modifier_path.name))
 		announce(span_boldnicegreen("THIS MATCH MODIFIERS: [english_list(modifier_names, and_text = " ,")]."))
 	return TRUE
 
@@ -139,19 +139,18 @@
 	observer.client?.prefs.safe_transfer_prefs_to(new_player)
 	new_player.dna.update_dna_identity()
 	new_player.updateappearance(icon_update = TRUE, mutcolor_update = TRUE, mutations_overlay_update = TRUE)
-	new_player.add_traits(list(TRAIT_CANNOT_CRYSTALIZE, TRAIT_PERMANENTLY_MORTAL), INNATE_TRAIT)
-	if(!isnull(observer.mind) && observer.mind?.current)
+	new_player.add_traits(list(TRAIT_CANNOT_CRYSTALIZE, TRAIT_PERMANENTLY_MORTAL, TRAIT_TEMPORARY_BODY), INNATE_TRAIT)
+	if(observer.mind)
 		new_player.AddComponent( \
 			/datum/component/temporary_body, \
 			old_mind = observer.mind, \
-			old_body = observer.mind.current, \
 		)
 	new_player.equipOutfit(loadout) // Loadout
-	new_player.key = ckey
+	new_player.PossessByPlayer(ckey)
 	players_info["mob"] = new_player
 
-	for(var/datum/deathmatch_modifier/modifier as anything in modifiers)
-		GLOB.deathmatch_game.modifiers[modifier].apply(new_player, src)
+	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+		GLOB.deathmatch_game.modifiers[modifier_path].apply(new_player, src)
 
 	// register death handling.
 	register_player_signals(new_player)
@@ -168,6 +167,12 @@
 		return
 	announce(span_reallybig("The players have took too long! Game ending!"))
 	end_game()
+
+/datum/deathmatch_lobby/proc/lobby_afk_probably()
+	if (QDELING(src) || playing)
+		return
+	announce(span_warning("Lobby ([host]) was closed due to not starting after 5 minutes, being potentially AFK. Please be faster next time."))
+	GLOB.deathmatch_game.remove_lobby(host)
 
 /datum/deathmatch_lobby/proc/end_game()
 	if (!location)
@@ -187,8 +192,8 @@
 		loser.ghostize(can_reenter_corpse = FALSE)
 		qdel(loser)
 
-	for(var/datum/deathmatch_modifier/modifier in modifiers)
-		GLOB.deathmatch_game.modifiers[modifier].on_end_game(src)
+	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+		GLOB.deathmatch_game.modifiers[modifier_path].on_end_game(src)
 
 	clear_reservation()
 	GLOB.deathmatch_game.remove_lobby(host)
@@ -227,7 +232,7 @@
 	if(!gibbed && !QDELING(player) && !isdead(player))
 		if(!HAS_TRAIT(src, TRAIT_DEATHMATCH_EXPLOSIVE_IMPLANTS))
 			unregister_player_signals(player)
-			player.dust(TRUE, TRUE, TRUE)
+			player.dust(just_ash = TRUE, drop_items = TRUE, force = TRUE)
 	if (players.len <= 1)
 		end_game()
 
@@ -306,7 +311,7 @@
 	var/max_players = map.max_players
 	for (var/possible_unlucky_loser in players)
 		max_players--
-		if (max_players <= 0)
+		if (max_players < 0)
 			var/loser_mob = players[possible_unlucky_loser]["mob"]
 			remove_ckey_from_play(possible_unlucky_loser)
 			add_observer(loser_mob)
@@ -317,8 +322,8 @@
 			continue
 		players[player_key]["loadout"] = loadouts[1]
 
-	for(var/deathmatch_mod in modifiers)
-		GLOB.deathmatch_game.modifiers[deathmatch_mod].on_map_changed(src)
+	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+		GLOB.deathmatch_game.modifiers[modifier_path].on_map_changed(src)
 
 /datum/deathmatch_lobby/proc/clear_reservation()
 	if(isnull(location) || isnull(map))
@@ -354,8 +359,6 @@
 	.["maps"] = list()
 	for (var/map_key in GLOB.deathmatch_game.maps)
 		.["maps"] += map_key
-	.["maps"] = sort_list(.["maps"])
-
 
 /datum/deathmatch_lobby/ui_data(mob/user)
 	var/list/data = list()
@@ -389,8 +392,8 @@
 
 	if(length(modifiers))
 		var/list/mod_names = list()
-		for(var/datum/deathmatch_modifier/modpath as anything in modifiers)
-			mod_names += modpath::name
+		for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
+			mod_names += modifier_path::name
 		data["active_mods"] = "Selected modifiers: [english_list(mod_names)]"
 
 	if(is_player && !isnull(players[user.ckey]["loadout"]))
@@ -501,13 +504,13 @@
 			return TRUE
 
 		if("toggle_modifier")
-			var/datum/deathmatch_modifier/modpath = text2path(params["modpath"])
-			if(!ispath(modpath))
+			var/datum/deathmatch_modifier/modifier_path = text2path(params["modpath"])
+			if(!ispath(modifier_path))
 				return TRUE
 			if(usr.ckey != host && !check_rights(R_ADMIN))
 				return TRUE
-			var/datum/deathmatch_modifier/chosen_modifier = GLOB.deathmatch_game.modifiers[modpath]
-			if(modpath in modifiers)
+			var/datum/deathmatch_modifier/chosen_modifier = GLOB.deathmatch_game.modifiers[modifier_path]
+			if(modifier_path in modifiers)
 				unselect_modifier(chosen_modifier)
 				return TRUE
 			if(chosen_modifier.selectable(src))
@@ -549,14 +552,14 @@
 	if(!mod_menu_open)
 		return modifier_list
 
-	for(var/modpath in GLOB.deathmatch_game.modifiers)
-		var/datum/deathmatch_modifier/mod = GLOB.deathmatch_game.modifiers[modpath]
+	for(var/datum/deathmatch_modifier/modifier_path as anything in GLOB.deathmatch_game.modifiers)
+		var/datum/deathmatch_modifier/mod = GLOB.deathmatch_game.modifiers[modifier_path]
 
 		UNTYPED_LIST_ADD(modifier_list, list(
 			"name" = mod.name,
 			"desc" = mod.description,
-			"modpath" = "[modpath]",
-			"selected" = (modpath in modifiers),
+			"modpath" = "[modifier_path]",
+			"selected" = (modifier_path in modifiers),
 			"selectable" = is_host && mod.selectable(src),
 		))
 

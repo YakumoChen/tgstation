@@ -1,7 +1,9 @@
 SUBSYSTEM_DEF(machines)
 	name = "Machines"
-	init_order = INIT_ORDER_MACHINES
-	flags = SS_KEEP_TIMING
+	dependencies = list(
+		/datum/controller/subsystem/atoms,
+	)
+	ss_flags = SS_KEEP_TIMING
 	wait = 2 SECONDS
 
 	/// Assosciative list of all machines that exist.
@@ -84,7 +86,7 @@ SUBSYSTEM_DEF(machines)
 			propagate_network(power_cable, power_cable.powernet)
 
 /datum/controller/subsystem/machines/stat_entry(msg)
-	msg = "M:[length(all_machines)]|MT:[length(machines_by_type)]|PM:[length(processing)]|PN:[length(powernets)]"
+	msg = "\n  M:[length(all_machines)]|MT:[length(machines_by_type)]|PM:[length(processing)]|PN:[length(powernets)]"
 	return ..()
 
 /datum/controller/subsystem/machines/fire(resumed = FALSE)
@@ -103,7 +105,7 @@ SUBSYSTEM_DEF(machines)
 			currentrun.len--
 			if(QDELETED(thing) || thing.process_early(wait * 0.1) == PROCESS_KILL)
 				processing_early -= thing
-				thing.datum_flags &= ~DF_ISPROCESSING
+				thing?.datum_flags &= ~DF_ISPROCESSING
 			if (MC_TICK_CHECK)
 				return
 		current_part = apc_steps[1]

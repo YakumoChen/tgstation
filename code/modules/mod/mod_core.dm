@@ -1,11 +1,12 @@
 /obj/item/mod/core
-	name = "MOD core"
+	name = "\improper MOD core"
 	desc = "A non-functional MOD core. Inform the admins if you see this."
 	icon = 'icons/obj/clothing/modsuit/mod_construction.dmi'
 	icon_state = "mod-core"
 	inhand_icon_state = "electronic"
 	lefthand_file = 'icons/mob/inhands/items/devices_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/items/devices_righthand.dmi'
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.05, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 1.05)
 	/// MOD unit we are powering.
 	var/obj/item/mod/control/mod
 
@@ -25,32 +26,47 @@
 	mod.update_charge_alert()
 	mod = null
 
+/// Returns the item responsible for charging the suit, like a power cell, an ethereal's stomach, the core itself, etc.
 /obj/item/mod/core/proc/charge_source()
 	return
 
+/// Returns the amount of charge in the core.
 /obj/item/mod/core/proc/charge_amount()
 	return 0
 
+/// Returns the max amount of charge stored in the core.
 /obj/item/mod/core/proc/max_charge_amount()
 	return 1
 
+/// Adds a set amount of charge to the core.
 /obj/item/mod/core/proc/add_charge(amount)
 	return FALSE
 
+/// Subtracts a set amount of charge from the core.
 /obj/item/mod/core/proc/subtract_charge(amount)
 	return FALSE
 
+/// Checks if there's enough charge in the core to use an amount of energy.
 /obj/item/mod/core/proc/check_charge(amount)
 	return FALSE
 
-/**
- * Gets what icon state to display on the HUD for the charge level of this core
- */
+/// Returns what icon state to display on the HUD for the charge level of this core
 /obj/item/mod/core/proc/get_charge_icon_state()
-	return "0"
+	return SPACESUIT_NO_ICON
+
+/// Gets what the UI should use for the charge bar color.
+/obj/item/mod/core/proc/get_chargebar_color()
+	return "bad"
+
+/// Gets what the UI should use for the charge bar text.
+/obj/item/mod/core/proc/get_chargebar_string()
+	var/charge_amount = charge_amount()
+	var/max_charge_amount = max_charge_amount()
+	return "[display_energy(charge_amount)] of [display_energy(max_charge_amount())] \
+		([round((100 * charge_amount) / max_charge_amount, 1)]%)"
 
 /obj/item/mod/core/infinite
-	name = "MOD infinite core"
+	name = "\improper MOD infinite core"
 	icon_state = "mod-core-infinite"
 	desc = "A fusion core using the rare Fixium to sustain enough energy for the lifetime of the MOD's user. \
 		This might be because of the slowly killing poison inside, but those are just rumors."
@@ -74,10 +90,16 @@
 	return TRUE
 
 /obj/item/mod/core/infinite/get_charge_icon_state()
-	return "high"
+	return SPACESUIT_CELL_HIGH
+
+/obj/item/mod/core/infinite/get_chargebar_color()
+	return "teal"
+
+/obj/item/mod/core/infinite/get_chargebar_string()
+	return "Infinite"
 
 /obj/item/mod/core/standard
-	name = "MOD standard core"
+	name = "\improper MOD standard core"
 	icon_state = "mod-core-standard"
 	desc = "Growing in the most lush, fertile areas of the planet Sprout, there is a crystal known as the Heartbloom. \
 		These rare, organic piezoelectric crystals are of incredible cultural significance to the artist castes of the \
@@ -149,19 +171,35 @@
 
 /obj/item/mod/core/standard/get_charge_icon_state()
 	if(isnull(charge_source()))
-		return "missing"
+		return SPACESUIT_CELL_MISSING
 
 	switch(round(charge_amount() / max_charge_amount(), 0.01))
 		if(0.75 to INFINITY)
-			return "high"
+			return SPACESUIT_CELL_HIGH
 		if(0.5 to 0.75)
-			return "mid"
+			return SPACESUIT_CELL_MID
 		if(0.25 to 0.5)
-			return "low"
+			return SPACESUIT_CELL_LOW
 		if(0.02 to 0.25)
-			return "very_low"
+			return SPACESUIT_CELL_VERY_LOW
 
-	return "empty"
+	return SPACESUIT_CELL_EMPTY
+
+/obj/item/mod/core/standard/get_chargebar_color()
+	if(isnull(charge_source()))
+		return "transparent"
+	switch(round(charge_amount() / max_charge_amount(), 0.01))
+		if(-INFINITY to 0.33)
+			return "bad"
+		if(0.33 to 0.66)
+			return "average"
+		if(0.66 to INFINITY)
+			return "good"
+
+/obj/item/mod/core/standard/get_chargebar_string()
+	if(isnull(charge_source()))
+		return "Power Cell Missing"
+	return ..()
 
 /obj/item/mod/core/standard/proc/install_cell(new_cell)
 	cell = new_cell
@@ -222,11 +260,11 @@
 	if(!istype(attacking_item, /obj/item/stock_parts/power_store/cell))
 		return FALSE
 	if(!mod.open)
-		mod.balloon_alert(user, "open the cover first!")
+		mod.balloon_alert(user, "cover closed!")
 		playsound(mod, 'sound/machines/scanner/scanbuzz.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
 		return FALSE
 	if(cell)
-		mod.balloon_alert(user, "cell already installed!")
+		mod.balloon_alert(user, "already has cell!")
 		playsound(mod, 'sound/machines/scanner/scanbuzz.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
 		return FALSE
 	install_cell(attacking_item)
@@ -257,50 +295,72 @@
 		mod.update_charge_alert()
 
 /obj/item/mod/core/ethereal
-	name = "MOD ethereal core"
+	name = "\improper MOD ethereal core"
 	icon_state = "mod-core-ethereal"
 	desc = "A reverse engineered core of a Modular Outerwear Device. Using natural liquid electricity from Ethereals, \
-		preventing the need to use external sources to convert electric charge."
+		preventing the need to use external sources to convert electric charge. As the suits are naturally charged by \
+		liquid electricity, this core makes it much more efficient, running all soft, hard, and wetware with several \
+		times less energy usage."
 	/// A modifier to all charge we use, ethereals don't need to spend as much energy as normal suits.
+	custom_materials = list(/datum/material/glass = SHEET_MATERIAL_AMOUNT * 1.05, /datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.05)
 	var/charge_modifier = 0.1
 
 /obj/item/mod/core/ethereal/charge_source()
-	var/obj/item/organ/internal/stomach/ethereal/ethereal_stomach = mod.wearer.get_organ_slot(ORGAN_SLOT_STOMACH)
+	var/obj/item/organ/stomach/ethereal/ethereal_stomach = mod.wearer.get_organ_slot(ORGAN_SLOT_STOMACH)
 	if(!istype(ethereal_stomach))
 		return
 	return ethereal_stomach
 
 /obj/item/mod/core/ethereal/charge_amount()
-	var/obj/item/organ/internal/stomach/ethereal/charge_source = charge_source()
+	var/obj/item/organ/stomach/ethereal/charge_source = charge_source()
 	return charge_source?.cell.charge() || ETHEREAL_CHARGE_NONE
 
 /obj/item/mod/core/ethereal/max_charge_amount()
 	return ETHEREAL_CHARGE_FULL
 
 /obj/item/mod/core/ethereal/add_charge(amount)
-	var/obj/item/organ/internal/stomach/ethereal/charge_source = charge_source()
-	if(!charge_source)
+	var/obj/item/organ/stomach/ethereal/charge_source = charge_source()
+	if(isnull(charge_source))
 		return FALSE
-	charge_source.adjust_charge(amount*charge_modifier)
+	charge_source.adjust_charge(amount * charge_modifier)
 	return TRUE
 
 /obj/item/mod/core/ethereal/subtract_charge(amount)
-	var/obj/item/organ/internal/stomach/ethereal/charge_source = charge_source()
-	if(!charge_source)
+	var/obj/item/organ/stomach/ethereal/charge_source = charge_source()
+	if(isnull(charge_source))
 		return FALSE
-	return -charge_source.adjust_charge(-amount*charge_modifier)
+	return -charge_source.adjust_charge(-amount * charge_modifier)
 
 /obj/item/mod/core/ethereal/check_charge(amount)
-	return charge_amount() >= amount*charge_modifier
+	return charge_amount() >= amount * charge_modifier
 
 /obj/item/mod/core/ethereal/get_charge_icon_state()
-	return charge_source() ? "0" : "missing"
+	return isnull(charge_source()) ? SPACESUIT_CELL_MISSING : SPACESUIT_NO_ICON
+
+/obj/item/mod/core/ethereal/get_chargebar_color()
+	if(isnull(charge_source()))
+		return "transparent"
+	switch(charge_amount())
+		if(-INFINITY to ETHEREAL_CHARGE_LOWPOWER)
+			return "bad"
+		if(ETHEREAL_CHARGE_LOWPOWER to ETHEREAL_CHARGE_NORMAL)
+			return "average"
+		if(ETHEREAL_CHARGE_NORMAL to ETHEREAL_CHARGE_FULL)
+			return "good"
+		if(ETHEREAL_CHARGE_FULL to INFINITY)
+			return "teal"
+
+/obj/item/mod/core/ethereal/get_chargebar_string()
+	var/obj/item/organ/stomach/ethereal/charge_source = charge_source()
+	if(isnull(charge_source()) || isnull(charge_source.cell))
+		return "Biological Battery Missing"
+	return ..()
 
 #define PLASMA_CORE_ORE_CHARGE (1.5 * STANDARD_CELL_CHARGE)
 #define PLASMA_CORE_SHEET_CHARGE (2 * STANDARD_CELL_CHARGE)
 
 /obj/item/mod/core/plasma
-	name = "MOD plasma core"
+	name = "\improper MOD plasma core"
 	icon_state = "mod-core-plasma"
 	desc = "Nanotrasen's attempt at capitalizing on their plasma research. These plasma cores are refueled \
 		through plasma fuel, allowing for easy continued use by their mining squads."
@@ -345,15 +405,22 @@
 /obj/item/mod/core/plasma/get_charge_icon_state()
 	switch(round(charge_amount() / max_charge_amount(), 0.01))
 		if(0.75 to INFINITY)
-			return "high"
+			return SPACESUIT_CELL_HIGH
 		if(0.5 to 0.75)
-			return "mid"
+			return SPACESUIT_CELL_MID
 		if(0.25 to 0.5)
-			return "low"
+			return SPACESUIT_CELL_LOW
 		if(0.02 to 0.25)
-			return "very_low"
+			return SPACESUIT_CELL_VERY_LOW
 
-	return "empty"
+	return SPACESUIT_CELL_EMPTY
+
+/obj/item/mod/core/plasma/get_chargebar_color()
+	switch(round(charge_amount() / max_charge_amount(), 0.01))
+		if(-INFINITY to 0.33)
+			return "bad"
+		if(0.33 to INFINITY)
+			return "purple"
 
 /obj/item/mod/core/plasma/proc/on_mod_interaction(datum/source, mob/living/user, obj/item/thing)
 	SIGNAL_HANDLER
@@ -378,7 +445,7 @@
 #undef PLASMA_CORE_SHEET_CHARGE
 
 /obj/item/mod/core/plasma/lavaland
-	name = "MOD plasma flower core"
+	name = "\improper MOD plasma flower core"
 	icon_state = "mod-core-plasma-flower"
 	desc = "A strange flower from the desolate wastes of lavaland. It pulses with a strange purple glow.  \
 		The wires coming out of it could be hooked into a MODsuit."
@@ -390,12 +457,6 @@
 	// Not super sure if this should just be the same, but will see.
 	maxcharge = 15 * STANDARD_CELL_CHARGE
 	charge = 15 * STANDARD_CELL_CHARGE
-	/// The mob to be spawned by the core
-	var/mob/living/spawned_mob_type = /mob/living/basic/butterfly/lavaland/temporary
-	/// Max number of mobs it can spawn
-	var/max_spawns = 3
-	/// Mob spawner for the core
-	var/datum/component/spawner/mob_spawner
 	/// Particle holder for pollen particles
 	var/obj/effect/abstract/particle_holder/particle_effect
 
@@ -414,26 +475,18 @@
 /obj/item/mod/core/plasma/lavaland/proc/on_toggle()
 	SIGNAL_HANDLER
 	if(mod.active)
-		particle_effect = new(mod.wearer, /particles/pollen, PARTICLE_ATTACH_MOB)
-		mob_spawner = mod.wearer.AddComponent(/datum/component/spawner, spawn_types=list(spawned_mob_type), spawn_time=5 SECONDS, max_spawned=3, faction=mod.wearer.faction)
-		RegisterSignal(mob_spawner, COMSIG_SPAWNER_SPAWNED, PROC_REF(new_mob))
+		particle_effect = new(mod.wearer, /particles/pollen/modsuit, PARTICLE_ATTACH_MOB)
 		RegisterSignal(mod.wearer, COMSIG_MOVABLE_MOVED, PROC_REF(spread_flowers))
+		return
 
-	else
-		QDEL_NULL(particle_effect)
-		UnregisterSignal(mob_spawner, COMSIG_SPAWNER_SPAWNED)
-		UnregisterSignal(mod.wearer, COMSIG_MOVABLE_MOVED)
-		for(var/datum/mob in mob_spawner.spawned_things)
-			qdel(mob)
-		qdel(mob_spawner)
-
-/obj/item/mod/core/plasma/lavaland/proc/new_mob(spawner, mob/living/basic/butterfly/lavaland/temporary/spawned)
-	SIGNAL_HANDLER
-	if(spawned)
-		spawned.source = src
+	QDEL_NULL(particle_effect)
+	UnregisterSignal(mod.wearer, COMSIG_MOVABLE_MOVED)
 
 /obj/item/mod/core/plasma/lavaland/proc/spread_flowers(atom/source, atom/oldloc, dir, forced)
 	SIGNAL_HANDLER
+	if (!isturf(oldloc))
+		return
+
 	var/static/list/possible_flower_types = list(
 		/obj/structure/flora/bush/lavendergrass/style_random,
 		/obj/structure/flora/bush/flowers_yw/style_random,
@@ -441,6 +494,263 @@
 		/obj/structure/flora/bush/flowers_pp/style_random,
 	)
 	var/chosen_type = pick(possible_flower_types)
-	var/flower_boots = new chosen_type(get_turf(mod.wearer))
+	var/flower_boots = new chosen_type(oldloc)
 	animate(flower_boots, alpha = 0, 1 SECONDS)
 	QDEL_IN(flower_boots, 1 SECONDS)
+
+/obj/item/mod/core/soul
+	name = "\improper MOD soul shard core"
+	desc = "A soul shard haphazardly jammed into a hand-crafted MOD core frame."
+	icon = 'icons/map_icons/items/_item.dmi'
+	icon_state = "/obj/item/mod/core/soul"
+	post_init_icon_state = "mod-core-soul"
+	var/base_desc
+	var/theme = THEME_CULT
+	greyscale_config = /datum/greyscale_config/mod_core_soul
+	greyscale_colors = "#ff0000"
+
+/obj/item/mod/core/soul/Initialize(mapload)
+	. = ..()
+	base_desc = desc
+	update_appearance(UPDATE_DESC)
+
+/obj/item/mod/core/soul/update_desc(updates)
+	. = ..()
+	desc = base_desc
+	switch(theme)
+		if(THEME_CULT)
+			desc += " You can feel unholy energies trying to tear something away from you."
+		if(THEME_HOLY)
+			desc += " It emanates a divine aura that defies souls tainted by darker forces."
+		if(THEME_WIZARD)
+			desc += " Yet another foray by the Wizard Federation into the dangerous field of soul magic."
+		if(THEME_HERETIC)
+			desc += " The surface of the shard shines with glimpses of things which never were, yet have always been."
+		else
+			desc += " Or at least, that's what it should be. <i>Somebody</i> must have set a variable incorrectly."
+
+/obj/item/mod/core/soul/update_greyscale()
+	switch(theme)
+		if(THEME_CULT)
+			greyscale_colors = "#ff0000"
+		if(THEME_HOLY)
+			greyscale_colors = "#0000ff"
+		if(THEME_WIZARD)
+			greyscale_colors = "#ff00ff"
+		if(THEME_HERETIC)
+			greyscale_colors = "#00ff00"
+	return ..()
+
+/obj/item/mod/core/soul/on_craft_completion(list/components, datum/crafting_recipe/current_recipe, atom/crafter)
+	var/obj/item/soulstone/stone = locate() in components
+	set_theme(stone.theme)
+	for(var/mob/living/basic/shade/shade in stone)
+		shade.forceMove(get_turf(src))
+		shade.visible_message(span_warning("[shade] is ejected from [stone] as it is inserted into [src]!"), span_warning("You are ejected from [stone] as it is inserted into [src]!"))
+	return ..()
+
+/obj/item/mod/core/soul/proc/set_theme(new_theme)
+	theme = new_theme
+	update_appearance(UPDATE_DESC)
+	update_greyscale()
+
+/obj/item/mod/core/soul/charge_source()
+	return mod.wearer?.mob_mood
+
+/obj/item/mod/core/soul/max_charge_amount()
+	return SANITY_MAXIMUM
+
+/obj/item/mod/core/soul/charge_amount()
+	var/mob/living/wearer = mod.wearer
+	if(!wearer)
+		return 0
+	if(HAS_TRAIT(wearer, TRAIT_NO_SOUL))
+		return 0 // Can't draw from something that isn't there.
+	var/datum/mood/source = charge_source()
+	return source?.sanity
+
+/obj/item/mod/core/soul/check_charge(amount)
+	return charge_amount() >= amount * 10 / STANDARD_CELL_CHARGE
+
+/obj/item/mod/core/soul/subtract_charge(amount)
+	var/mob/living/wearer = mod.wearer
+	var/datum/mood/source = charge_source()
+	source.adjust_sanity(-amount * 10 / STANDARD_CELL_CHARGE)
+	var/backlash_type = get_backlash_type(wearer)
+	if(backlash_type)
+		wearer.add_mood_event("soul_core", backlash_type)
+	else
+		wearer.add_mood_event("soul_core", /datum/mood_event/soul_core_warning)
+	return TRUE
+
+/obj/item/mod/core/soul/get_chargebar_string()
+	var/mob/living/wearer = mod.wearer
+	if(!wearer || HAS_TRAIT(wearer, TRAIT_NO_SOUL))
+		return "No power source detected."
+	return "[round(charge_amount() / max_charge_amount() * 100, 0.1)]%"
+
+/obj/item/mod/core/soul/get_chargebar_color()
+	switch(theme)
+		if(THEME_CULT)
+			return "red"
+		if(THEME_HOLY)
+			return "blue"
+		if(THEME_WIZARD)
+			return "purple"
+		if(THEME_HERETIC)
+			return "green"
+
+/obj/item/mod/core/soul/proc/get_backlash_type(mob/living/checked)
+	switch(theme)
+		if(THEME_CULT)
+			if(!(IS_CULTIST(checked) || IS_HERETIC(checked) || HAS_MIND_TRAIT(checked, TRAIT_MAGICALLY_GIFTED)))
+				return /datum/mood_event/soul_core_torment
+		if(THEME_HERETIC)
+			if(!(IS_CULTIST(checked) || IS_HERETIC(checked) || HAS_MIND_TRAIT(checked, TRAIT_MAGICALLY_GIFTED)))
+				return /datum/mood_event/soul_core_torment/heretic
+		if(THEME_HOLY)
+			if(IS_CULTIST(checked) || IS_HERETIC(checked))
+				return /datum/mood_event/soul_core_torment
+			if(IS_WIZARD(checked))
+				return /datum/mood_event/soul_core_discomfort
+
+/obj/item/mod/core/soul/get_charge_icon_state()
+	switch(round(charge_amount() / max_charge_amount(), 0.01))
+		if(0.75 to INFINITY)
+			return SPACESUIT_CELL_HIGH
+		if(0.5 to 0.75)
+			return SPACESUIT_CELL_MID
+		if(0.25 to 0.5)
+			return SPACESUIT_CELL_LOW
+		if(0.02 to 0.25)
+			return SPACESUIT_CELL_VERY_LOW
+
+	return SPACESUIT_CELL_EMPTY
+
+/obj/item/mod/core/soul/vv_edit_var(vname, vval)
+	. = ..()
+	if(vname == NAMEOF(src, theme))
+		update_appearance(UPDATE_DESC)
+		update_greyscale()
+
+/datum/mood_event/soul_core_torment
+	description = "IT BURNS!! IT BURNS!! THE DEEPEST DEPTHS OF MY BEING!! IT BURNS!!"
+	mood_change = -20
+	timeout = 10 SECONDS
+
+/datum/mood_event/soul_core_torment/heretic
+	description = "GET OUT OF MY HEAD GET OUT OF MY HEAD GET OUT OF MY HEAD!!"
+
+/datum/mood_event/soul_core_discomfort
+	description = "I'm no fan of these divine powers breathing down my neck."
+	mood_change = -3
+	timeout = 10 SECONDS
+
+/datum/mood_event/soul_core_warning
+	description = "I can feel my modsuit siphoning my energy. I'd better keep my spirits high."
+	mood_change = 0
+	timeout = 10 SECONDS
+
+/obj/item/mod/core/soul/wizard
+	flags_1 = parent_type::flags_1 | NO_NEW_GAGS_PREVIEW_1
+	theme = THEME_WIZARD
+
+/obj/item/mod/core/candela
+	name = "\improper MOD luminetworked core"
+	desc = "A light, low-capacity networked MOD core capable of recharging from the \"Candela\" navigation network, offering a consistent supply of power for forward-operating miners."
+	icon_state = "mod-core-candela"
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 1.05, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 1.05, /datum/material/bluespace = SHEET_MATERIAL_AMOUNT)
+	/// How much charge we can store.
+	var/max_charge = 3 * STANDARD_CELL_CHARGE
+	/// How much charge we are currently storing.
+	var/charge = 3 * STANDARD_CELL_CHARGE
+	/// Amount of charge recovered per second when linked to a Candela network
+	var/charge_recovery_rate = STANDARD_CELL_CHARGE / 10 // 30 seconds to go from empty to full
+	/// Our network handler
+	var/datum/candela_item_handler/handler = null
+
+/obj/item/mod/core/candela/Initialize(mapload)
+	. = ..()
+	handler = new(src)
+
+/obj/item/mod/core/candela/Destroy()
+	QDEL_NULL(handler)
+	return ..()
+
+/obj/item/mod/core/candela/install(obj/item/mod/control/mod_unit)
+	. = ..()
+	RegisterSignal(mod_unit, COMSIG_MOD_WEARER_SET, PROC_REF(on_mod_wearer_set))
+	RegisterSignal(mod_unit, COMSIG_MOD_WEARER_UNSET, PROC_REF(on_mod_wearer_unset))
+	if(mod.wearer)
+		on_mod_wearer_set(mod, mod.wearer)
+
+/obj/item/mod/core/candela/uninstall()
+	UnregisterSignal(mod, list(COMSIG_MOD_WEARER_SET, COMSIG_MOD_WEARER_UNSET))
+	if(mod.wearer)
+		on_mod_wearer_unset(mod)
+	return ..()
+
+/obj/item/mod/core/candela/process(seconds_per_tick)
+	if (charge >= max_charge || !mod.active)
+		return
+
+	if (!handler.network)
+		handler.locate_closest_network()
+
+	if (handler.network?.powered & CANDELA_NETWORK_POWERED)
+		add_charge(charge_recovery_rate * seconds_per_tick)
+
+/obj/item/mod/core/candela/proc/on_mod_wearer_set(datum/source, mob/living/wearer)
+	SIGNAL_HANDLER
+
+	handler.set_owner(wearer)
+	START_PROCESSING(SSprocessing, src)
+
+/obj/item/mod/core/candela/proc/on_mod_wearer_unset(datum/source)
+	SIGNAL_HANDLER
+
+	handler.set_owner(null)
+	STOP_PROCESSING(SSprocessing, src)
+
+/obj/item/mod/core/candela/charge_source()
+	return src
+
+/obj/item/mod/core/candela/charge_amount()
+	return charge
+
+/obj/item/mod/core/candela/max_charge_amount()
+	return max_charge
+
+/obj/item/mod/core/candela/add_charge(amount)
+	charge = min(max_charge, charge + amount)
+	mod.update_charge_alert()
+	return TRUE
+
+/obj/item/mod/core/candela/subtract_charge(amount)
+	amount = min(amount, charge)
+	charge -= amount
+	mod.update_charge_alert()
+	return amount
+
+/obj/item/mod/core/candela/check_charge(amount)
+	return charge_amount() >= amount
+
+/obj/item/mod/core/candela/get_charge_icon_state()
+	switch(round(charge_amount() / max_charge_amount(), 0.01))
+		if(0.75 to INFINITY)
+			return SPACESUIT_CELL_HIGH
+		if(0.5 to 0.75)
+			return SPACESUIT_CELL_MID
+		if(0.25 to 0.5)
+			return SPACESUIT_CELL_LOW
+		if(0.02 to 0.25)
+			return SPACESUIT_CELL_VERY_LOW
+
+	return SPACESUIT_CELL_EMPTY
+
+/obj/item/mod/core/candela/get_chargebar_color()
+	switch(round(charge_amount() / max_charge_amount(), 0.01))
+		if(-INFINITY to 0.33)
+			return "bad"
+		if(0.33 to INFINITY)
+			return "cyan"

@@ -3,6 +3,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 /// Any floor or wall. What makes up the station and the rest of the map.
 /turf
 	icon = 'icons/turf/floors.dmi'
+	abstract_type = /turf
 	datum_flags = DF_STATIC_OBJECT
 	vis_flags = VIS_INHERIT_ID // Important for interaction with and visualization of openspace.
 	luminosity = 1
@@ -14,6 +15,13 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	/// Turf bitflags, see code/__DEFINES/flags.dm
 	var/turf_flags = NONE
+
+	/// Packed navmap passability bits. null = unbaked / dirty. See code/__DEFINES/navmap.dm for layout.
+	var/nav_pass = null
+	/// Terrain cost flags assigned directly to this turf. Area cost flags are combined when queried.
+	var/nav_cost_flags = NONE
+	/// Lazy alist: numeric dir -> flat list of pass_flags masks or (weakref, evaluation direction) pairs. Only present on turfs with conditional edges.
+	var/alist/nav_blockers
 
 	/// If there's a tile over a basic floor that can be ripped out
 	var/overfloor_placed = FALSE
@@ -40,7 +48,15 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	// Optimization, not for setting outside of initialize
 	var/init_air = TRUE
 
-	var/list/image/blueprint_data //for the station blueprints, images of objects eg: pipes
+	/// If this turf contained an RCD'able object (or IS one, for walls)
+	/// but is now destroyed, this will preserve the value.
+	/// See __DEFINES/construction.dm for RCD_MEMORY_*.
+	var/rcd_memory
+	/// This contains a list of images pertaining to what was on the turf at roundstart
+	/// Used for the blueprints to reconstruct the initial state of the turf at roundstart
+	var/list/image/blueprint_data
+	/// Assoc lazylist of typepaths of decals that was on the turf at roundstart to the dirs they were facing
+	var/list/base_decals
 
 	var/list/explosion_throw_details
 
@@ -51,13 +67,10 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	var/bullet_sizzle = FALSE //used by ammo_casing/bounce_away() to determine if the shell casing should make a sizzle sound when it's ejected over the turf
 							//IE if the turf is supposed to be water, set TRUE.
 
-	var/tiled_dirt = FALSE // use smooth tiled dirt decal
+	var/tiled_turf = FALSE // use tiled water and dirt decals
 
 	///Icon-smoothing variable to map a diagonal wall corner with a fixed underlay.
 	var/list/fixed_underlay = null
-
-	///Lumcount added by sources other than lighting datum objects, such as the overlay lighting component.
-	var/dynamic_lumcount = 0
 
 	///Bool, whether this turf will always be illuminated no matter what area it is in
 	///Makes it look blue, be warned
@@ -66,7 +79,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	var/tmp/lighting_corners_initialised = FALSE
 
 	///Our lighting object.
-	var/tmp/datum/lighting_object/lighting_object
+	var/tmp/atom/movable/lighting_object/lighting_object
 	///Lighting Corner datums.
 	var/tmp/datum/lighting_corner/lighting_corner_NE
 	var/tmp/datum/lighting_corner/lighting_corner_SE
@@ -82,15 +95,11 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	///the holodeck can load onto this turf if TRUE
 	var/holodeck_compatible = FALSE
 
-	/// If this turf contained an RCD'able object (or IS one, for walls)
-	/// but is now destroyed, this will preserve the value.
-	/// See __DEFINES/construction.dm for RCD_MEMORY_*.
-	var/rcd_memory
 	///whether or not this turf forces movables on it to have no gravity (unless they themselves have forced gravity)
 	var/force_no_gravity = FALSE
 
 	///This turf's resistance to getting rusted
-	var/rust_resistance = RUST_RESISTANCE_ORGANIC
+	var/rust_resistance = RUST_RESISTANCE_BASIC
 
 	/// How pathing algorithm will check if this turf is passable by itself (not including content checks). By default it's just density check.
 	/// WARNING: Currently to use a density shortcircuiting this does not support dense turfs with special allow through function
@@ -109,6 +118,19 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	/// Never directly access this, use get_explosive_block() instead
 	var/inherent_explosive_resistance = -1
 
+	///The typepath we use for lazy fishing on turfs, to save on world init time.
+	var/fish_source
+
+	/// If TRUE, then this turf will be skipped entirely by minimap rendering.
+	var/skip_minimap_rendering = FALSE
+
+
+/// ChangeTurf passes the old signal tables here so initialization can update them directly.
+/// In particular, occupant initialization can move or delete existing contents before New() returns.
+/turf/New(loc, list/inherited_listen_lookup, list/inherited_signal_procs)
+	_listen_lookup = inherited_listen_lookup
+	_signal_procs = inherited_signal_procs
+	. = ..(loc)
 
 /turf/vv_edit_var(var_name, new_value)
 	var/static/list/banned_edits = list(NAMEOF_STATIC(src, x), NAMEOF_STATIC(src, y), NAMEOF_STATIC(src, z))
@@ -133,8 +155,8 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	/// We do NOT use the shortcut here, because this is faster
 	if(SSmapping.max_plane_offset)
-		if(!SSmapping.plane_offset_blacklist["[plane]"])
-			plane = plane - (PLANE_RANGE * SSmapping.z_level_to_plane_offset[z])
+		if(!SSmapping.plane_offset_blacklist[plane])
+			plane -= PLANE_RANGE * SSmapping.z_level_to_plane_offset[z]
 
 		var/turf/T = GET_TURF_ABOVE(src)
 		if(T)
@@ -158,7 +180,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		QUEUE_SMOOTH(src)
 
 	for(var/atom/movable/content as anything in src)
-		Entered(content, null)
+		initialize_occupant(content)
 
 	var/area/our_area = loc
 	if(!our_area.area_has_base_lighting && space_lit) //Only provide your own lighting if the area doesn't for you
@@ -173,14 +195,20 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	if (opacity)
 		directional_opacity = ALL_CARDINALS
 
-	// apply materials properly from the default custom_materials value
-	if (!length(custom_materials))
-		set_custom_materials(custom_materials)
-
 	if(uses_integrity)
 		atom_integrity = max_integrity
 
+	// apply materials properly from the default custom_materials value
+	if (length(custom_materials))
+		set_custom_materials(custom_materials)
+
 	return INITIALIZE_HINT_NORMAL
+
+/// Applies this turf to an existing occupant during Initialize(), without announcing movement.
+/// Call the parent first so the occupant can update turf-dependent state before subtype effects run.
+/turf/proc/initialize_occupant(atom/movable/occupant)
+	SHOULD_CALL_PARENT(TRUE)
+	SEND_SIGNAL(occupant, COMSIG_MOVABLE_TURF_INITIALIZING, src)
 
 /// Initializes our adjacent turfs. If you want to avoid this, do not override it, instead set init_air to FALSE
 /turf/proc/Initalize_Atmos(time)
@@ -217,11 +245,12 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		vis_contents.Cut()
 
 /// WARNING WARNING
-/// Turfs DO NOT lose their signals when they get replaced, REMEMBER THIS
+/// Turfs DO NOT lose their external signal connections when they get replaced, REMEMBER THIS
 /// It's possible because turfs are fucked, and if you have one in a list and it's replaced with another one, the list ref points to the new turf
-/// We do it because moving signals over was needlessly expensive, and bloated a very commonly used bit of code
+/// We do it to avoid unregistering and re-registering every signal in a very commonly used bit of code
+/// Signals registered by the turf on itself are cleared so the new type can register its own
 /turf/_clear_signal_refs()
-	return
+	UnregisterSignal(src, _signal_procs?[src])
 
 /turf/attack_hand(mob/user, list/modifiers)
 	. = ..()
@@ -241,12 +270,17 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	old_area.turfs_to_uncontain_by_zlevel[z] += src
 	new_area.turfs_by_zlevel[z] += src
 	new_area.contents += src
+	SEND_SIGNAL(src, COMSIG_TURF_AREA_CHANGED, old_area)
+	SEND_SIGNAL(new_area, COMSIG_AREA_TURF_ADDED, src, old_area)
+	SEND_SIGNAL(old_area, COMSIG_AREA_TURF_REMOVED, src, new_area)
 
 	//changes to make after turf has moved
 	on_change_area(old_area, new_area)
 
 /// Allows for reactions to an area change without inherently requiring change_area() be called (I hate maploading)
 /turf/proc/on_change_area(area/old_area, area/new_area)
+	if((old_area?.nav_cost_flags || NONE) != (new_area?.nav_cost_flags || NONE))
+		nav_cost_dirty()
 	transfer_area_lighting(old_area, new_area)
 
 /turf/proc/multiz_turf_del(turf/T, dir)
@@ -270,7 +304,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
  * * type_list - are we checking for types of atoms to ignore and not physical atoms
  */
 /turf/proc/is_blocked_turf(exclude_mobs = FALSE, source_atom = null, list/ignore_atoms, type_list = FALSE)
-	if((!isnull(source_atom) && !CanPass(source_atom, get_dir(src, source_atom))) || density)
+	if(density)
 		return TRUE
 
 	for(var/atom/movable/movable_content as anything in contents)
@@ -348,9 +382,9 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	// So it doesn't trigger other zFall calls. Cleared on zMove.
 	falling.set_currently_z_moving(CURRENTLY_Z_FALLING)
-
 	falling.zMove(null, target, ZMOVE_CHECK_PULLEDBY)
 	target.zImpact(falling, levels, src)
+
 	return TRUE
 
 ///Called each time the target falls down a z level possibly making their trajectory come to a halt. see __DEFINES/movement.dm.
@@ -378,37 +412,36 @@ GLOBAL_LIST_EMPTY(station_turfs)
 			falling_mov.pulledby.stop_pulling()
 	return TRUE
 
-/turf/proc/handleRCL(obj/item/rcl/C, mob/user)
-	if(C.loaded)
-		for(var/obj/structure/pipe_cleaner/LC in src)
-			if(!LC.d1 || !LC.d2)
-				LC.handlecable(C, user)
-				return
-		C.loaded.place_turf(src, user)
-		if(C.wiring_gui_menu)
-			C.wiringGuiUpdate(user)
-		C.is_empty(user)
+/turf/proc/handleRCL(obj/item/rcl/rapid_layer, mob/user)
+	if(!rapid_layer.loaded)
+		return
+	lay_pipe_cleaner(rapid_layer.loaded, user)
+	if(rapid_layer.wiring_gui_menu)
+		rapid_layer.wiringGuiUpdate(user)
+	rapid_layer.is_empty(user)
 
-/turf/attackby(obj/item/C, mob/user, params)
-	if(..())
-		return TRUE
-	if(can_lay_cable() && istype(C, /obj/item/stack/cable_coil))
-		var/obj/item/stack/cable_coil/coil = C
+/turf/proc/lay_pipe_cleaner(obj/item/stack/pipe_cleaner_coil/coil, user)
+	for(var/obj/structure/pipe_cleaner/lain_cable in src)
+		if(!lain_cable.d1 || !lain_cable.d2)
+			lain_cable.item_interaction(user, coil)
+			return
+	coil.place_turf(src, user)
+
+/turf/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(can_lay_cable() && istype(tool, /obj/item/stack/cable_coil))
+		var/obj/item/stack/cable_coil/coil = tool
 		coil.place_turf(src, user)
-		return TRUE
-	else if(can_have_cabling() && istype(C, /obj/item/stack/pipe_cleaner_coil))
-		var/obj/item/stack/pipe_cleaner_coil/coil = C
-		for(var/obj/structure/pipe_cleaner/LC in src)
-			if(!LC.d1 || !LC.d2)
-				LC.attackby(C, user)
-				return
-		coil.place_turf(src, user)
-		return TRUE
+		return ITEM_INTERACT_SUCCESS
 
-	else if(istype(C, /obj/item/rcl))
-		handleRCL(C, user)
+	if(can_have_cabling() && istype(tool, /obj/item/stack/pipe_cleaner_coil))
+		lay_pipe_cleaner(tool, user)
+		return ITEM_INTERACT_SUCCESS
 
-	return FALSE
+	if(istype(tool, /obj/item/rcl))
+		handleRCL(tool, user)
+		return ITEM_INTERACT_SUCCESS
+
+	return NONE
 
 //There's a lot of QDELETED() calls here if someone can figure out how to optimize this but not runtime when something gets deleted by a Bump/CanPass/Cross call, lemme know or go ahead and fix this mess - kevinz000
 /turf/Enter(atom/movable/mover)
@@ -509,8 +542,9 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	if(L && (L.flags_1 & INITIALIZED_1))
 		qdel(L)
 
-/turf/proc/Bless()
-	new /obj/effect/blessing(src)
+/turf/proc/bless_turf(invisible = FALSE)
+	if(!HAS_TRAIT(src, TRAIT_TURF_BLESSED))
+		AddElement(/datum/element/blessed_turf, invisible)
 
 //////////////////////////////
 //Distance procs
@@ -533,7 +567,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 /turf/singularity_act()
 	if(underfloor_accessibility < UNDERFLOOR_INTERACTABLE)
 		for(var/obj/on_top in contents) //this is for deleting things like wires contained in the turf
-			if(HAS_TRAIT(on_top, TRAIT_T_RAY_VISIBLE))
+			if(HAS_TRAIT(on_top, TRAIT_UNDERFLOOR))
 				on_top.singularity_act()
 	ScrapeAway(flags = CHANGETURF_INHERIT_AIR)
 	return(2)
@@ -544,22 +578,20 @@ GLOBAL_LIST_EMPTY(station_turfs)
 /turf/proc/can_lay_cable()
 	return can_have_cabling() && underfloor_accessibility >= UNDERFLOOR_INTERACTABLE
 
-/turf/proc/visibilityChanged()
-	GLOB.cameranet.updateVisibility(src)
-
 /turf/proc/burn_tile()
 	return
 
 /turf/proc/break_tile()
 	return
 
-/turf/proc/is_shielded()
-	return
+/// Checks if this turf is protected from an explosion by something
+/// Return TRUE to stop the explosion from affecting this turf
+/turf/proc/is_explosion_shielded(severity)
+	return FALSE
 
 /turf/contents_explosion(severity, target)
-	for(var/thing in contents)
-		var/atom/movable/movable_thing = thing
-		if(QDELETED(movable_thing))
+	for(var/atom/movable/movable_thing as anything in src)
+		if(QDELETED(movable_thing) || !can_propagate_explosion(movable_thing, severity))
 			continue
 		switch(severity)
 			if(EXPLODE_DEVASTATE)
@@ -568,6 +600,11 @@ GLOBAL_LIST_EMPTY(station_turfs)
 				SSexplosions.med_mov_atom += movable_thing
 			if(EXPLODE_LIGHT)
 				SSexplosions.low_mov_atom += movable_thing
+
+/// Called when propagating an explosion through contents,.
+/// Return FALSE to prevent the passed object from being exploded.
+/turf/proc/can_propagate_explosion(atom/movable/some_thing, severity)
+	return TRUE
 
 /turf/narsie_act(force, ignore_mobs, probability = 20)
 	. = (prob(probability) || force)
@@ -589,7 +626,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	SET_PLANE(I, GAME_PLANE, src)
 	I.layer = OBJ_LAYER
 	I.appearance = AM.appearance
-	I.appearance_flags = RESET_COLOR|RESET_ALPHA|RESET_TRANSFORM
+	I.appearance_flags = RESET_COLOR|RESET_ALPHA|RESET_TRANSFORM|KEEP_APART
 	I.loc = src
 	I.setDir(AM.dir)
 	I.alpha = 128
@@ -618,22 +655,25 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	return
 
 /// Check if the heretic is strong enough to rust this turf, and if so, rusts the turf with an added visual effect.
-/turf/rust_heretic_act(rust_strength = 1)
-	if((turf_flags & NO_RUST) || (rust_strength < rust_resistance))
-		return
-	rust_turf()
+/turf/rust_heretic_act(rust_strength = RUST_RESISTANCE_BASIC)
+	if((rust_strength < rust_resistance))
+		return FALSE
 
-/// Override this to change behaviour when being rusted by a heretic
-/turf/proc/rust_turf()
-	if(HAS_TRAIT(src, TRAIT_RUSTY))
-		return
+	if (rust_turf(magic = TRUE))
+		new /obj/effect/glowing_rune(src)
+		return TRUE
+	return FALSE
 
-	AddElement(/datum/element/rust/heretic)
-	new /obj/effect/glowing_rune(src)
+/// Override this to change behaviour when being rusted
+/turf/proc/rust_turf(magic = FALSE)
+	if ((turf_flags & NO_RUST) || HAS_TRAIT(src, TRAIT_RUSTIMMUNE) || HAS_TRAIT(src, TRAIT_RUSTY))
+		return FALSE
+	AddElement(magic ? /datum/element/rust/heretic : /datum/element/rust)
+	return TRUE
 
 /turf/handle_fall(mob/faller)
 	if(has_gravity(src))
-		playsound(src, SFX_BODYFALL, 50, TRUE)
+		playsound(src, /datum/sound_effect/bodyfall, 50, TRUE)
 	faller.drop_all_held_items()
 
 /turf/proc/photograph(limit=20)
@@ -654,11 +694,12 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	return TRUE
 
 /turf/proc/add_vomit_floor(mob/living/vomiter, vomit_type = /obj/effect/decal/cleanable/vomit, vomit_flags, purge_ratio = 0.1)
-	var/obj/effect/decal/cleanable/vomit/throw_up = new vomit_type (src, vomiter.get_static_viruses())
+	var/obj/effect/decal/cleanable/vomit/throw_up = new vomit_type(src, vomiter?.get_static_viruses())
 
 	// if the vomit combined, apply toxicity and reagents to the old vomit
 	if (QDELETED(throw_up))
 		throw_up = locate() in src
+
 	if(isnull(throw_up))
 		return
 
@@ -667,21 +708,28 @@ GLOBAL_LIST_EMPTY(station_turfs)
 
 	clear_reagents_to_vomit_pool(vomiter, throw_up, purge_ratio)
 
-/proc/clear_reagents_to_vomit_pool(mob/living/carbon/M, obj/effect/decal/cleanable/vomit/V, purge_ratio = 0.1)
-	var/obj/item/organ/internal/stomach/belly = M.get_organ_slot(ORGAN_SLOT_STOMACH)
+/proc/clear_reagents_to_vomit_pool(mob/living/carbon/owner, obj/effect/decal/cleanable/vomit/vomit, purge_ratio = 0.1)
+	var/obj/item/organ/stomach/belly = owner.get_organ_slot(ORGAN_SLOT_STOMACH)
 	if(!belly?.reagents.total_volume)
 		return
+
 	var/chemicals_lost = belly.reagents.total_volume * purge_ratio
-	belly.reagents.trans_to(V, chemicals_lost, transferred_by = M)
-	//clear the stomach of anything even not food
+	if (vomit.reagents)
+		vomit.reagents.maximum_volume += chemicals_lost
+	else
+		vomit.create_reagents(chemicals_lost)
+
+	belly.reagents.trans_to(vomit, chemicals_lost, transferred_by = owner)
+	// Clear the stomach of anything even not food
 	for(var/bile in belly.reagents.reagent_list)
 		var/datum/reagent/reagent = bile
 		if(!belly.food_reagents[reagent.type])
 			belly.reagents.remove_reagent(reagent.type, min(reagent.volume, 10))
-		else
-			var/bit_vol = reagent.volume - belly.food_reagents[reagent.type]
-			if(bit_vol > 0)
-				belly.reagents.remove_reagent(reagent.type, min(bit_vol, 10))
+			continue
+
+		var/bit_vol = reagent.volume - belly.food_reagents[reagent.type]
+		if(bit_vol > 0)
+			belly.reagents.remove_reagent(reagent.type, min(bit_vol, 10))
 
 //Whatever happens after high temperature fire dies out or thermite reaction works.
 //Should return new turf
@@ -695,23 +743,18 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		return
 
 	SEND_SIGNAL(source, COMSIG_REAGENTS_EXPOSE_TURF, src, reagents, methods, volume_modifier, show_message)
-	for(var/reagent in reagents)
-		var/datum/reagent/R = reagent
-		. |= R.expose_turf(src, reagents[R])
+	for(var/datum/reagent/reagent as anything in reagents)
+		var/reac_volume = reagents[reagent]
+		. |= reagent.expose_turf(src, reac_volume)
 
-/**
- * Called when this turf is being washed. Washing a turf will also wash any mopable floor decals
- */
-/turf/wash(clean_types)
+// When our turf is washed, we may wash everything on top of the turf
+// By default we will only wash mopable things (like blood or vomit)
+// but you may optionally pass in all_contents = TRUE to wash everything
+/turf/wash(clean_types, all_contents = FALSE)
 	. = ..()
-
-	for(var/am in src)
-		if(am == src)
-			continue
-		var/atom/movable/movable_content = am
-		if(!ismopable(movable_content))
-			continue
-		movable_content.wash(clean_types)
+	for(var/atom/movable/to_clean as anything in src)
+		if(all_contents || HAS_TRAIT(to_clean, TRAIT_MOPABLE))
+			. |= to_clean.wash(clean_types)
 
 /turf/set_density(new_value)
 	var/old_density = density
@@ -723,6 +766,9 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		explosive_resistance -= get_explosive_block()
 	if(density)
 		explosive_resistance += get_explosive_block()
+
+	// Navmap: a density toggle changes our own edges.
+	nav_dirty()
 
 /// Wrapper around inherent_explosive_resistance
 /// We assume this proc is cold, so we can move the "what is our block" into it
@@ -737,16 +783,16 @@ GLOBAL_LIST_EMPTY(station_turfs)
  * Returns adjacent turfs to this turf that are reachable, in all cardinal directions
  *
  * Arguments:
- * * caller: The movable, if one exists, being used for mobility checks to see what tiles it can reach
+ * * requester: The movable, if one exists, being used for mobility checks to see what tiles it can reach
  * * access: A list that decides if we can gain access to doors that would otherwise block a turf
  * * simulated_only: Do we only worry about turfs with simulated atmos, most notably things that aren't space?
  * * no_id: When true, doors with public access will count as impassible
 */
-/turf/proc/reachableAdjacentTurfs(atom/movable/caller, list/access, simulated_only, no_id = FALSE)
+/turf/proc/reachableAdjacentTurfs(atom/movable/requester, list/access, simulated_only, no_id = FALSE)
 	var/static/space_type_cache = typecacheof(/turf/open/space)
 	. = list()
 
-	var/datum/can_pass_info/pass_info = new(caller, access, no_id)
+	var/datum/can_pass_info/pass_info = new(requester, access, no_id)
 	for(var/iter_dir in GLOB.cardinals)
 		var/turf/turf_to_check = get_step(src,iter_dir)
 		if(!turf_to_check || (simulated_only && space_type_cache[turf_to_check.type]))
@@ -770,23 +816,258 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	inherent_explosive_resistance = explosion_block
 	explosive_resistance += get_explosive_block()
 
-/turf/apply_main_material_effects(datum/material/main_material, amount, multipier)
+/turf/apply_main_material_effects(datum/material/main_material, amount, multiplier)
 	. = ..()
 	if(alpha < 255)
-		AddElement(/datum/element/turf_z_transparency)
+		ADD_TURF_TRANSPARENCY(src, MATERIAL_SOURCE(main_material))
 		main_material.setup_glow(src)
 	rust_resistance = main_material.mat_rust_resistance
 
-/turf/remove_main_material_effects(datum/material/custom_material, amount, multipier)
+/turf/remove_main_material_effects(datum/material/custom_material, amount, multiplier)
 	. = ..()
 	rust_resistance = initial(rust_resistance)
 	if(alpha == 255)
 		return
-	RemoveElement(/datum/element/turf_z_transparency)
+	REMOVE_TURF_TRANSPARENCY(src, MATERIAL_SOURCE(custom_material))
 	// yeets glow
 	UnregisterSignal(SSdcs, COMSIG_STARLIGHT_COLOR_CHANGED)
 	set_light(0, 0, null)
 
 /// Returns whether it is safe for an atom to move across this turf
 /turf/proc/can_cross_safely(atom/movable/crossing)
-	return TRUE
+	return !HAS_TRAIT(src, TRAIT_AI_AVOID_TURF)
+
+/**
+ * the following are some fishing-related optimizations to shave off as much
+ * time we spend implementing the fishing as possible, even if that means
+ * hackier code, because we've hundreds of turfs like lava, water etc every round,
+ */
+/turf/proc/add_lazy_fishing(fish_source_path)
+	RegisterSignal(src, COMSIG_FISHING_ROD_CAST, PROC_REF(add_fishing_spot_comp))
+	RegisterSignal(src, COMSIG_NPC_FISHING, PROC_REF(on_npc_fishing))
+	RegisterSignal(src, COMSIG_FISH_RELEASED_INTO, PROC_REF(on_fish_release_into))
+	RegisterSignal(src, COMSIG_TURF_CHANGE, PROC_REF(remove_lazy_fishing))
+	ADD_TRAIT(src, TRAIT_FISHING_SPOT, INNATE_TRAIT)
+	fish_source = fish_source_path
+
+/turf/proc/remove_lazy_fishing()
+	SIGNAL_HANDLER
+	UnregisterSignal(src, list(
+		COMSIG_FISHING_ROD_CAST,
+		COMSIG_NPC_FISHING,
+		COMSIG_FISH_RELEASED_INTO,
+		COMSIG_ATOM_TOOL_ACT(TOOL_MULTITOOL),
+		COMSIG_TURF_CHANGE,
+	))
+	REMOVE_TRAIT(src, TRAIT_FISHING_SPOT, INNATE_TRAIT)
+	fish_source = null
+
+/turf/proc/add_fishing_spot_comp(datum/source, obj/item/fishing_rod/rod, mob/user)
+	SIGNAL_HANDLER
+	var/datum/component/fishing_spot/spot = source.AddComponent(/datum/component/fishing_spot, GLOB.preset_fish_sources[fish_source])
+	remove_lazy_fishing()
+	return spot.handle_cast(arglist(args))
+
+/turf/proc/on_npc_fishing(datum/source, list/fish_spot_container)
+	SIGNAL_HANDLER
+	fish_spot_container[NPC_FISHING_SPOT] = GLOB.preset_fish_sources[fish_source]
+
+/turf/proc/on_fish_release_into(datum/source, obj/item/fish/fish, mob/living/releaser)
+	SIGNAL_HANDLER
+	GLOB.preset_fish_sources[fish_source].readd_fish(src, fish, releaser)
+
+/turf/examine(mob/user)
+	. = ..()
+	if(!fish_source || !HAS_MIND_TRAIT(user, TRAIT_EXAMINE_FISHING_SPOT))
+		return
+	if(!GLOB.preset_fish_sources[fish_source].has_known_fishes(src))
+		return
+	. += span_tinynoticeital("This is a fishing spot. You can look again to list its fishes...")
+
+/turf/examine_more(mob/user)
+	. = ..()
+	if(!HAS_MIND_TRAIT(user, TRAIT_EXAMINE_FISHING_SPOT) || !fish_source)
+		return
+	GLOB.preset_fish_sources[fish_source].get_catchable_fish_names(user, src, .)
+
+/turf/ex_act(severity, target)
+	. = ..()
+	if(!fish_source)
+		return
+	GLOB.preset_fish_sources[fish_source].spawn_reward_from_explosion(src, severity)
+
+/turf/multitool_act(mob/living/user, obj/item/multitool/tool)
+	if(!fish_source || !istype(tool.buffer, /obj/machinery/fishing_portal_generator))
+		return ..()
+	var/obj/machinery/fishing_portal_generator/portal = tool.buffer
+	return portal.link_fishing_spot(GLOB.preset_fish_sources[fish_source], src, user)
+
+/// Invalidates this turf and its neighbours, then queues them for baking.
+/turf/proc/nav_dirty()
+	// Track startup changes by coordinates, since the turf may be replaced.
+	if(!SSnavmap.initialized || SSnavmap.startup_finalization_pending)
+		SSnavmap.record_startup_dirty_turf(src)
+		return
+	SSnavmap.publish_nav_cost_flags(src, get_nav_cost_flags())
+	// Only auto-update important z-levels
+	if(!SSnavmap.auto_dirty_zlevels[z])
+		return
+	nav_pass = null
+	nav_blockers = null
+	SSnavmap.queue_turf_bake(src)
+	// Clear the navmap DLL's baked flag before the asynchronous re-bake.
+	navmap_pathfinder_update(x, y, z, 0, get_nav_cost_flags())
+	for(var/dir in GLOB.cardinals)
+		var/turf/neighbor = get_step(src, dir)
+		if(neighbor)
+			neighbor.nav_pass = null
+			neighbor.nav_blockers = null
+			SSnavmap.queue_turf_bake(neighbor)
+			navmap_pathfinder_update(neighbor.x, neighbor.y, neighbor.z, 0, neighbor.get_nav_cost_flags())
+	for(var/dir in GLOB.verticals)
+		var/turf/neighbor = get_step_multiz(src, dir)
+		if(neighbor)
+			neighbor.nav_pass = null
+			SSnavmap.queue_turf_bake(neighbor)
+			navmap_pathfinder_update(neighbor.x, neighbor.y, neighbor.z, 0, neighbor.get_nav_cost_flags())
+			// Proc-based turfs may have passability that depends on the adjacent z-level.
+			// Avoid a virtual call for the overwhelmingly common density-based turfs.
+			if(neighbor.pathing_pass_method == TURF_PATHING_PASS_PROC)
+				neighbor.nav_dirty_vertical_dependents()
+
+/// Returns this turf's terrain costs combined with those assigned to its area.
+/turf/proc/get_nav_cost_flags()
+	var/area/our_area = loc
+	return nav_cost_flags | (our_area?.nav_cost_flags || NONE)
+
+/// Publishes a terrain-cost flag change without rebaking passability edges.
+/turf/proc/nav_cost_dirty()
+	if(!SSnavmap.initialized || SSnavmap.startup_finalization_pending)
+		SSnavmap.record_startup_cost_dirty(src)
+		return
+	var/effective_flags = get_nav_cost_flags()
+	SSnavmap.publish_nav_cost_flags(src, effective_flags)
+	// Publish the current edge cache with the new flags, or preserve the dirty marker if not baked.
+	navmap_pathfinder_update(x, y, z, nav_pass || 0, effective_flags)
+
+/// Invalidates nav edges whose passability depends on this turf's vertical neighbours.
+/// Most turfs have no such dependencies; specialized proc-based turfs can override this.
+/turf/proc/nav_dirty_vertical_dependents()
+	return
+
+/// Bakes this turf's outgoing edges and publishes them to the DLL navmap cache.
+/turf/proc/nav_bake(skip_navmap_push = FALSE)
+	var/packed = NAV_BAKED | (SSnavmap.space_type_cache[type] ? NONE : NAV_SIMULATED)
+	var/alist/blockers = null
+
+	for(var/dir in GLOB.cardinals)
+		var/turf/dest = get_step(src, dir)
+		if(isnull(dest))
+			continue // edge of the world, no edge
+		var/list/edge_blockers = list()
+		packed |= nav_evaluate_edge(dir, dest, edge_blockers)
+		if(length(edge_blockers))
+			blockers ||= alist()
+			blockers[dir] = edge_blockers
+
+	// Raw vertical edges are intentionally available only to flying movers. Their
+	// destination remains at the same x/y on the adjacent mapped layer.
+	for(var/dir in GLOB.verticals)
+		var/turf/dest = get_step_multiz(src, dir)
+		if(!dest || !zPassOut(dir) || !dest.zPassIn(dir))
+			continue
+		packed |= NAV_FLIGHT(dir)
+
+	nav_pass = packed
+	nav_blockers = blockers
+	var/effective_cost_flags = get_nav_cost_flags()
+	SSnavmap.publish_nav_cost_flags(src, effective_cost_flags)
+	// Mass prebakes publish the completed z-level in one FFI call when the DLL is present.
+	if(!skip_navmap_push)
+		navmap_pathfinder_update(x, y, z, packed, effective_cost_flags)
+	return effective_cost_flags
+
+/// Builds packed passability bits and live blockers for one outgoing edge.
+/turf/proc/nav_evaluate_edge(dir, turf/dest, list/edge_blockers)
+	if(dest.density)
+		return NONE // hard blocked, nobody passes
+	// Baseline class passability of the destination turf, before contents.
+	var/ground_ok = TRUE
+	var/flight_ok = TRUE
+	var/has_cond = FALSE
+	switch(dest.pathing_pass_method)
+		if(TURF_PATHING_PASS_NO)
+			return NONE
+		if(TURF_PATHING_PASS_PROC)
+			var/pathing_bits = dest.nav_bake_pathing_pass(dir, edge_blockers)
+			ground_ok = !!(pathing_bits & NAV_GROUND(dir))
+			flight_ok = !!(pathing_bits & NAV_FLIGHT(dir))
+			has_cond = !!(pathing_bits & NAV_COND(dir))
+
+	// border objects :(
+	for(var/obj/border in src)
+		if(!SSnavmap.border_blocker_cache[border.type])
+			continue
+		if(!NAV_RELEVANT(border))
+			continue
+		if(nav_classify_atom(border, edge_blockers))
+			has_cond = TRUE
+		else
+			if(ground_ok && !border.CanAStarPass(dir, SSnavmap.ground_rep))
+				ground_ok = FALSE
+			if(flight_ok && !border.CanAStarPass(dir, SSnavmap.flying_rep))
+				flight_ok = FALSE
+
+	// destination contents (reverse dir)
+	var/reverse = REVERSE_DIR(dir)
+	for(var/atom/movable/iter_object in dest)
+		if(!NAV_RELEVANT(iter_object))
+			continue // dont care if its not relevant for pathfinding
+		if(nav_classify_atom(iter_object, edge_blockers))
+			has_cond = TRUE
+		else
+			if(ground_ok && !iter_object.CanAStarPass(reverse, SSnavmap.ground_rep))
+				ground_ok = FALSE
+			if(flight_ok && !iter_object.CanAStarPass(reverse, SSnavmap.flying_rep))
+				flight_ok = FALSE
+
+	var/bits = NONE
+	if(ground_ok)
+		bits |= NAV_GROUND(dir)
+	if(flight_ok)
+		bits |= NAV_FLIGHT(dir)
+	if(has_cond)
+		bits |= NAV_COND(dir)
+	return bits
+
+/// Returns the packed edge bits for a turf whose pathing pass method is proc-based.
+/// The default keeps the turf conditional, matching the normal CanAStarPass behavior.
+/turf/proc/nav_bake_pathing_pass(dir, list/edge_blockers)
+	edge_blockers += WEAKREF(src)
+	return NAV_GROUND(dir) | NAV_FLIGHT(dir) | NAV_COND(dir)
+
+/// Stores a static pass-flag mask or a live mover-dependent blocker.
+/turf/proc/nav_classify_atom(atom/movable/blocker, list/edge_blockers)
+	// Store known pass-flag gates as masks.
+	var/mask = SSnavmap.mask_whitelist_cache[blocker.type]
+	if(mask)
+		edge_blockers += mask
+		return TRUE
+
+	// Store mover-dependent blockers for live evaluation. (The DLL calls back into these via byond API.)
+	if(istype(blocker, /obj/machinery/door) \
+		|| blocker.can_astar_pass == CANASTARPASS_ALWAYS_PROC \
+		|| (blocker.pass_flags_self & ~NAV_NON_PASS_FLAGS) \
+		|| SSnavmap.force_conditional_cache[blocker.type])
+		edge_blockers += WEAKREF(blocker)
+		return TRUE
+
+	return FALSE
+
+/// Resolves and evaluates a live blocker within one native-to-DM callback.
+/turf/proc/nav_blocker_can_pass(datum/weakref/blocker_ref, dir, datum/can_pass_info/pass_info)
+	var/atom/blocker = blocker_ref?.resolve()
+	if(!blocker)
+		return TRUE
+	var/eval_dir = blocker.loc == src ? dir : REVERSE_DIR(dir)
+	return blocker.CanAStarPass(eval_dir, pass_info)

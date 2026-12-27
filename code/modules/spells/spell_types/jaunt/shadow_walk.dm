@@ -33,7 +33,7 @@
 	if(is_jaunting(owner))
 		return TRUE
 	var/turf/cast_turf = get_turf(owner)
-	if(cast_turf.get_lumcount() >= light_threshold)
+	if(!cast_turf.check_lumcount_below(light_threshold))
 		if(feedback)
 			to_chat(owner, span_warning("It isn't dark enough here!"))
 		return FALSE
@@ -48,11 +48,12 @@
 	playsound(get_turf(owner), 'sound/effects/nightmare_poof.ogg', 50, TRUE, -1, ignore_walls = FALSE)
 	cast_on.visible_message(span_boldwarning("[cast_on] melts into the shadows!"))
 	cast_on.SetAllImmobility(0)
-	cast_on.setStaminaLoss(0, FALSE)
+	cast_on.set_stamina_loss(0, FALSE)
 	enter_jaunt(cast_on)
 
 /obj/effect/dummy/phased_mob/shadow
 	name = "shadows"
+	phased_mob_icon_state = "purple_laser"
 	/// Max amount of light permitted before being kicked out
 	var/light_max = SHADOW_SPECIES_LIGHT_THRESHOLD
 	/// The amount that shadow heals us per SSobj tick (times seconds_per_tick)
@@ -61,6 +62,10 @@
 	COOLDOWN_DECLARE(light_step_cooldown)
 	/// Has the jaunter recently received a warning about light?
 	var/light_alert_given = FALSE
+	/// After zMove done, start zMove_cooldown in this time, for VFX looks better
+	var/zMove_time = 2 SECONDS
+	/// When cooldown is active, you are prevented from ejecting and moving, for VFX looks better
+	COOLDOWN_DECLARE(zMove_cooldown)
 
 /obj/effect/dummy/phased_mob/shadow/Initialize(mapload)
 	. = ..()
@@ -77,7 +82,10 @@
 		return
 
 	if(check_light_level(T))
-		eject_jaunter(TRUE)
+		if(!COOLDOWN_FINISHED(src, zMove_cooldown))
+			addtimer(CALLBACK(src, PROC_REF(eject_jaunter), TRUE), COOLDOWN_TIMELEFT(src, zMove_cooldown))
+		else
+			eject_jaunter(TRUE)
 
 	if(!QDELETED(jaunter) && isliving(jaunter)) //heal in the dark
 		var/mob/living/living_jaunter = jaunter
@@ -86,12 +94,39 @@
 /obj/effect/dummy/phased_mob/shadow/relaymove(mob/living/user, direction)
 	var/turf/oldloc = loc
 	. = ..()
-	if(loc != oldloc)
-		if(check_light_level(loc))
-			eject_jaunter(TRUE)
+
+	if(loc == oldloc)
+		return
+
+	var/will_eject = check_light_level(loc)
+	var/zMoved = FALSE
+	if(direction == UP)
+		new /obj/effect/temp_visual/dir_setting/shadow_shift_up(oldloc, direction)
+		new /obj/effect/temp_visual/dir_setting/shadow_shift_up/out(loc, direction)
+		zMoved = TRUE
+
+	if(direction == DOWN)
+		new /obj/effect/temp_visual/dir_setting/shadow_shift_down(oldloc, direction)
+		new /obj/effect/temp_visual/dir_setting/shadow_shift_down/out(loc, direction)
+		zMoved = TRUE
+
+	if(zMoved)
+		COOLDOWN_START(src, zMove_cooldown, zMove_time)
+		hide_position_indicator()
+		if(!will_eject)
+			addtimer(CALLBACK(src, PROC_REF(show_position_indicator), 0.5 SECONDS), zMove_time)
+
+	if(!will_eject)
+		return
+	if(!COOLDOWN_FINISHED(src, zMove_cooldown))
+		addtimer(CALLBACK(src, PROC_REF(eject_jaunter), TRUE), COOLDOWN_TIMELEFT(src, zMove_cooldown))
+		return
+	eject_jaunter(TRUE)
 
 /obj/effect/dummy/phased_mob/shadow/phased_check(mob/living/user, direction)
 	. = ..()
+	if(!COOLDOWN_FINISHED(src, zMove_cooldown))
+		return FALSE
 	if(. && isspaceturf(.))
 		to_chat(user, span_warning("It really would not be wise to go into space."))
 		return FALSE
@@ -101,7 +136,8 @@
 
 /obj/effect/dummy/phased_mob/shadow/eject_jaunter(forced_out = FALSE)
 	var/turf/reveal_turf = get_turf(src)
-
+	if(!COOLDOWN_FINISHED(src, zMove_cooldown))
+		return FALSE
 	if(istype(reveal_turf))
 		if(forced_out)
 			reveal_turf.visible_message(span_boldwarning("[jaunter] is revealed by the light!"))
@@ -122,7 +158,7 @@
 
 /obj/effect/dummy/phased_mob/shadow/proc/check_light_level(atom/location_to_check)
 	var/turf/light_turf = get_turf(location_to_check)
-	return light_turf.get_lumcount() > light_max // jaunt ends on TRUE
+	return light_turf.check_lumcount_above(light_max) // jaunt ends on TRUE
 
 /**
  * Checks if the user should receive a warning that they're moving into light.
@@ -154,3 +190,22 @@
 
 /obj/effect/dummy/phased_mob/shadow/proc/reactivate_light_alert()
 	light_alert_given = FALSE
+
+
+/obj/effect/temp_visual/dir_setting/shadow_shift_up
+	name = "shadow_shift_up"
+	icon = 'icons/mob/simple/mob.dmi'
+	icon_state = "shadow_shift_up"
+	duration = 2 SECONDS
+
+/obj/effect/temp_visual/dir_setting/shadow_shift_up/out
+	icon_state = "shadow_shift_up2"
+
+/obj/effect/temp_visual/dir_setting/shadow_shift_down
+	name = "shadow_shift_down"
+	icon = 'icons/mob/simple/mob.dmi'
+	icon_state = "shadow_shift_down"
+	duration = 2 SECONDS
+
+/obj/effect/temp_visual/dir_setting/shadow_shift_down/out
+	icon_state = "shadow_shift_down2"

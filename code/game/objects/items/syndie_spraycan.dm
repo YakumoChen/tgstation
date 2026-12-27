@@ -85,7 +85,7 @@
 	if(HAS_TRAIT(user, TRAIT_TAGGER))
 		wait_time *= 0.5
 
-	if(!do_after(user, wait_time, target, hidden = TRUE))
+	if(!do_after(user, wait_time, target, timed_action_flags = HIDE_INTERACTION, extra_checks = CALLBACK(src, PROC_REF(adjacency_check), user, target)))
 		user.balloon_alert(user, "interrupted!")
 		drawing_rune = FALSE
 		return FALSE
@@ -143,8 +143,15 @@
 	user.visible_message(span_suicide("[user] shakes up [src] with a rattle and lifts it to [user.p_their()] mouth, spraying paint across [user.p_their()] teeth!"))
 	user.say("WITNESS ME!!", forced="spraycan suicide")
 	playsound(src, 'sound/effects/spray.ogg', 5, TRUE, 5)
-	suicider.AddComponent(/datum/component/face_decal, "spray", EXTERNAL_ADJACENT, paint_color)
+	suicider.AddComponent(/datum/component/face_decal, "spray", list("" = BODY_ADJ_LAYER), paint_color)
 	return OXYLOSS
+
+///Checks if the user is still adjacent to the target (used for do_after extra_checks)
+/obj/item/traitor_spraycan/proc/adjacency_check(mob/user, atom/target)
+	if(!user.Adjacent(target))
+		user.balloon_alert(user, "moved too far away!")
+		return FALSE
+	return TRUE
 
 /obj/effect/decal/cleanable/traitor_rune
 	name = "syndicate graffiti"
@@ -171,7 +178,7 @@
 	/// Timer until the rune can be cleaned up off the floor
 	var/protected_timer
 
-/obj/effect/decal/cleanable/traitor_rune/traitor/Destroy()
+/obj/effect/decal/cleanable/traitor_rune/Destroy()
 	deltimer(protected_timer)
 	QDEL_NULL(demoraliser)
 	return ..()
@@ -223,7 +230,7 @@
 
 /obj/effect/decal/cleanable/traitor_rune/wash(clean_types)
 	if (clean_proof)
-		return FALSE
+		return NONE
 
 	return ..()
 

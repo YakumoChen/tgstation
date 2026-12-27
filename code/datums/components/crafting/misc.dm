@@ -6,14 +6,6 @@
 	result = /obj/item/paper_bin/bundlenatural
 	category = CAT_MISC
 
-/datum/crafting_recipe/skeleton_key
-	name = "Skeleton Key"
-	time = 3 SECONDS
-	reqs = list(/obj/item/stack/sheet/bone = 5)
-	result = /obj/item/skeleton_key
-	category = CAT_MISC
-	crafting_flags = CRAFT_CHECK_DENSITY | CRAFT_MUST_BE_LEARNED
-
 /datum/crafting_recipe/coffee_cartridge
 	name = "Bootleg Coffee Cartridge"
 	result = /obj/item/coffee_cartridge/bootleg
@@ -53,5 +45,15 @@
 	time = 4 SECONDS
 	reqs = list(
 		/obj/item/stack/sheet/cardboard = 1,
+	)
+	category = CAT_MISC
+
+/datum/crafting_recipe/battery_match
+	name = "Battery Match"
+	result = /obj/item/match/battery
+	time = 4 SECONDS
+	reqs = list(
+		/obj/item/stock_parts/power_store/cell = 1,
+		/obj/item/storage/bubblegum_wrapper = 1,
 	)
 	category = CAT_MISC

@@ -5,6 +5,7 @@
 	Or you can just drop your plates on the floor, like civilized folk."
 	icon = 'icons/obj/machines/kitchen.dmi'
 	icon_state = "synthesizer"
+	base_icon_state = "synthesizer"
 	active_power_usage = BASE_MACHINE_ACTIVE_CONSUMPTION * 0.04
 	density = FALSE
 	circuit = /obj/item/circuitboard/machine/dish_drive
@@ -39,10 +40,6 @@
 
 	COOLDOWN_DECLARE(time_since_dishes)
 
-/obj/machinery/dish_drive/Initialize(mapload)
-	. = ..()
-	RefreshParts()
-
 /obj/machinery/dish_drive/examine(mob/user)
 	. = ..()
 	if(user.Adjacent(src))
@@ -61,7 +58,7 @@
 		var/dish_amount = dish_types[dish_path]
 		// Handles plurals
 		var/obj/dish = dish_path
-		var/dish_name = dish_amount == 1 ? initial(dish.name) : "[initial(dish.name)][plural_s(initial(dish.name))]"
+		var/dish_name = dish_amount == 1 ? initial(dish.name) : "[PLURALIZE(initial(dish.name))]"
 		dish_list += list("[dish_amount] [dish_name]")
 
 	. += span_info("It contains [english_list(dish_list)].\n[peek(dish_drive_contents)] is at the top of the pile.")
@@ -74,7 +71,7 @@
 	var/obj/item/dish = LAZYACCESS(dish_drive_contents, LAZYLEN(dish_drive_contents)) //the most recently-added item
 	LAZYREMOVE(dish_drive_contents, dish)
 	user.put_in_hands(dish)
-	balloon_alert(user, "[dish] taken")
+	balloon_alert(user, "[dish.name] taken")
 	playsound(src, 'sound/items/pshoom/pshoom.ogg', 50, TRUE)
 	flick("synthesizer_beam", src)
 
@@ -83,20 +80,27 @@
 	default_unfasten_wrench(user, tool)
 	return ITEM_INTERACT_SUCCESS
 
-/obj/machinery/dish_drive/attackby(obj/item/dish, mob/living/user, params)
-	if(is_type_in_list(dish, collectable_items) && !user.combat_mode)
-		if(!user.transferItemToLoc(dish, src))
-			return
-		LAZYADD(dish_drive_contents, dish)
-		balloon_alert(user, "[dish] placed in drive")
+/obj/machinery/dish_drive/screwdriver_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_screwdriver(user, tool)
+
+/obj/machinery/dish_drive/crowbar_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_crowbar(user, tool)
+
+/obj/machinery/dish_drive/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
+	if(is_type_in_list(tool, collectable_items) && !user.combat_mode)
+		if(!user.transferItemToLoc(tool, src))
+			return ITEM_INTERACT_BLOCKING
+		LAZYADD(dish_drive_contents, tool)
+		balloon_alert(user, "[tool.name] placed in drive")
 		playsound(src, 'sound/items/pshoom/pshoom.ogg', 50, TRUE)
 		flick("synthesizer_beam", src)
-		return
-	else if(default_deconstruction_screwdriver(user, "[initial(icon_state)]-o", initial(icon_state), dish))
-		return
-	else if(default_deconstruction_crowbar(dish, FALSE))
-		return
-	..()
+		return ITEM_INTERACT_SUCCESS
+
+	return NONE
+
+/obj/machinery/dish_drive/update_icon_state()
+	. = ..()
+	icon_state = panel_open ? "[base_icon_state]-o" : base_icon_state
 
 /obj/machinery/dish_drive/RefreshParts()
 	. = ..()
@@ -158,7 +162,7 @@
 	var/disposed = 0
 	for(var/obj/item/dish in dish_drive_contents)
 		if(is_type_in_list(dish, disposable_items))
-			if(!use_energy(active_power_usage, force = FALSE))
+			if(active_power_usage > 0 && !use_energy(active_power_usage, force = FALSE))
 				say("Not enough energy to continue!")
 				break
 			LAZYREMOVE(dish_drive_contents, dish)

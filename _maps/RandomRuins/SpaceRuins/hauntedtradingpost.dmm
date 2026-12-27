@@ -25,7 +25,8 @@
 /obj/machinery/button/door/invisible_tripwire{
 	id = "donk_vault_lasertrap";
 	suicide_pact = 1;
-	suicide_pact_id = "donk_vault_lasertrap"
+	suicide_pact_id = "donk_vault_lasertrap";
+	dir = 1
 	},
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -49,7 +50,7 @@
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "aD" = (
-/obj/effect/decal/cleanable/robot_debris/old,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris/old,
 /obj/item/assembly/igniter{
 	pixel_x = -7;
 	pixel_y = -11
@@ -77,8 +78,8 @@
 "ba" = (
 /obj/structure/grille,
 /obj/structure/lattice,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "bd" = (
 /obj/structure/table/wood,
 /obj/structure/cable/layer1,
@@ -136,20 +137,6 @@
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
-"bq" = (
-/obj/structure/cable/layer1,
-/obj/machinery/vending/sovietsoda{
-	all_products_free = 0
-	},
-/obj/structure/sign/poster/contraband/clown/directional/east,
-/obj/machinery/duct,
-/obj/effect/mapping_helpers/broken_machine,
-/obj/machinery/camera/autoname/directional/east{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/catwalk_floor/iron_smooth,
-/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "br" = (
 /obj/structure/table/wood/fancy/orange,
 /obj/machinery/recharger{
@@ -160,7 +147,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "bt" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/oil/streak{
+/obj/effect/decal/cleanable/blood/splatter/oil{
 	pixel_y = -7
 	},
 /obj/effect/mapping_helpers/airalarm/syndicate_access,
@@ -247,7 +234,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/public)
 "ca" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/oil/slippery,
+/obj/effect/decal/cleanable/blood/oil/slippery,
 /obj/machinery/camera/xray/directional/west,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
@@ -297,7 +284,7 @@
 "ct" = (
 /obj/structure/table/wood,
 /obj/machinery/microwave,
-/obj/effect/decal/cleanable/oil/streak,
+/obj/effect/decal/cleanable/blood/splatter/oil,
 /obj/structure/cable/layer1,
 /obj/effect/overloader_trap{
 	trigger_delay = 10
@@ -357,7 +344,8 @@
 	suicide_pact = 1;
 	suicide_pact_id = "donk_office_trap_shutters";
 	id = "donk_office_trap_shutters";
-	sync_doors = 0
+	sync_doors = 0;
+	dir = 4
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -483,7 +471,7 @@
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/lattice/catwalk,
 /obj/structure/cable/layer1,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
 "dD" = (
 /turf/open/floor/wood,
@@ -514,7 +502,8 @@
 	suicide_pact = 1;
 	suicide_pact_id = "donk_office_trap_shutters";
 	id = "donk_office_trap_shutters";
-	sync_doors = 0
+	sync_doors = 0;
+	dir = 4
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -581,11 +570,9 @@
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/structure/sink/directional/south,
-/obj/machinery/button/door{
-	pixel_y = 22;
-	pixel_x = -12;
-	id = "donk_market";
-	name = "shutter button"
+/obj/machinery/button/door/directional/north{
+	pixel_x = 10;
+	id = "donk_market"
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
@@ -666,7 +653,7 @@
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/lattice/catwalk,
 /obj/structure/cable/layer1,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "fW" = (
 /obj/structure/rack,
@@ -675,7 +662,7 @@
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toystorage)
 "fZ" = (
-/obj/effect/decal/cleanable/oil/streak,
+/obj/effect/decal/cleanable/blood/splatter/oil,
 /obj/structure/cable/layer1,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
@@ -726,6 +713,21 @@
 /obj/structure/cable/layer1,
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
+"gy" = (
+/obj/structure/table/wood,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
+/obj/machinery/duct,
+/obj/item/storage/wallet/money{
+	pixel_y = -5;
+	desc = "It can hold a few small and personal things. This one is monogrammed 'S.C.'."
+	},
+/obj/machinery/camera/autoname/directional/west{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/catwalk_floor/iron_dark,
+/area/ruin/space/has_grav/hauntedtradingpost/employees)
 "gz" = (
 /turf/closed/wall/r_wall,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/disposals)
@@ -808,18 +810,6 @@
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
-"hf" = (
-/obj/structure/cable/layer1,
-/obj/structure/sign/poster/contraband/syndicate_pistol/directional/west,
-/mob/living/simple_animal/bot/secbot{
-	faction = list("Syndicate");
-	bot_cover_flags = 4;
-	baton_type = /obj/item/melee/baton/security/cattleprod;
-	name = "\improper Syndicate Securitron";
-	desc = "A little security robot, reprogrammed by the syndicate. He looks downright surly."
-	},
-/turf/open/floor/carpet/donk,
-/area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
 "hi" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /mob/living/basic/viscerator,
@@ -836,6 +826,9 @@
 /obj/structure/curtain/cloth/fancy,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
+"ht" = (
+/turf/closed/wall/mineral/plastitanium,
+/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "hw" = (
 /obj/effect/mapping_helpers/airalarm/syndicate_access,
 /obj/machinery/airalarm/directional/south,
@@ -878,7 +871,6 @@
 	},
 /obj/item/coin/gold,
 /obj/item/vending_refill/donksnackvendor,
-/obj/item/circuitboard/machine/vending/donksnackvendor,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
 "hL" = (
@@ -914,21 +906,21 @@
 /turf/open/floor/carpet/orange/airless,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "ia" = (
-/obj/structure/safe/floor,
-/obj/item/fishing_hook/shiny{
-	desc = "A fancy fishing hook made out of gold.";
-	name = "fancy gold fishing hook"
-	},
-/obj/item/food/bait/natural,
 /obj/structure/cable/layer1,
 /obj/effect/decal/cleanable/dirt,
-/obj/item/stack/spacecash/c1000,
-/obj/item/stack/spacecash/c1000,
 /obj/machinery/button/door/invisible_tripwire{
 	id = "donk_vault_lasertrap";
 	suicide_pact = 1;
 	suicide_pact_id = "donk_vault_lasertrap"
 	},
+/obj/item/food/bait/natural,
+/obj/item/stack/spacecash/c1000,
+/obj/item/stack/spacecash/c1000,
+/obj/item/fishing_hook/shiny{
+	desc = "A fancy fishing hook made out of gold.";
+	name = "fancy gold fishing hook"
+	},
+/obj/structure/safe/floor,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "ic" = (
@@ -1019,7 +1011,8 @@
 	id = "donk_office_entrance_trap_gamma";
 	donk_ai_slave = 1;
 	multiuse = 1;
-	resets_self = 1
+	resets_self = 1;
+	dir = 1
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -1101,7 +1094,7 @@
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "je" = (
-/obj/effect/mine/shrapnel/sting,
+/obj/item/mine/shrapnel/sting,
 /turf/open/floor/mineral/plastitanium,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "jk" = (
@@ -1151,7 +1144,8 @@
 	suicide_pact = 1;
 	suicide_pact_id = "donk_office_trap_shutters";
 	id = "donk_office_trap_shutters";
-	sync_doors = 0
+	sync_doors = 0;
+	dir = 4
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -1239,8 +1233,8 @@
 "kr" = (
 /obj/structure/lattice,
 /obj/structure/grille,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "kx" = (
 /mob/living/basic/bot/dedbot{
 	bot_mode_flags = 29
@@ -1264,7 +1258,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/maint)
 "kE" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/robot_debris/limb,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris/limb,
 /obj/structure/sign/departments/cargo/directional/east,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /obj/structure/reagent_dispensers/water_cooler,
@@ -1425,12 +1419,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
-"mh" = (
-/obj/item/circuitboard/machine/vendatray{
-	pixel_y = 15
-	},
-/turf/open/floor/carpet/orange,
-/area/ruin/space/has_grav/hauntedtradingpost/public)
 "mn" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /obj/machinery/airalarm/directional/south,
@@ -1555,7 +1543,7 @@
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
 "nk" = (
-/obj/effect/decal/cleanable/robot_debris,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris,
 /obj/machinery/duct,
 /obj/machinery/firealarm/directional/south,
 /obj/item/food/deadmouse,
@@ -1677,25 +1665,19 @@
 /obj/machinery/light/warm/directional/south,
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
+"oE" = (
+/obj/machinery/camera/autoname/directional/west{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/wood,
+/area/ruin/space/has_grav/hauntedtradingpost/public)
 "oF" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
-"oJ" = (
-/obj/structure/table/wood,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/machinery/duct,
-/obj/item/storage/wallet/money{
-	pixel_y = -5;
-	desc = "It can hold a few small and personal things. This one is monogrammed 'S.C.'."
-	},
-/obj/machinery/camera/autoname/directional/west{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/catwalk_floor/iron_dark,
-/area/ruin/space/has_grav/hauntedtradingpost/employees)
 "oN" = (
 /obj/effect/spawner/random/trash/deluxe_garbage,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
@@ -1722,20 +1704,6 @@
 	},
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/workstation)
-"pb" = (
-/obj/structure/cable/multilayer,
-/obj/structure/cable/layer1,
-/obj/structure/safe/floor,
-/obj/item/sticker/syndicate/apc,
-/obj/item/grenade/empgrenade,
-/obj/item/book/granter/crafting_recipe/donk_secret_recipe,
-/obj/item/ai_module/core/full/cybersun,
-/obj/item/reagent_containers/condiment/donksauce,
-/mob/living/basic/cybersun_ai_core{
-	donk_ai_master = 1
-	},
-/turf/open/floor/plating/reinforced,
-/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "pc" = (
 /obj/structure/table/wood,
 /obj/item/cardpack/series_one{
@@ -1806,10 +1774,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "pG" = (
 /obj/structure/lattice/catwalk,
-/obj/effect/spawner/structure/electrified_grille{
-	spawn_list = list(/obj/structure/grille,/obj/structure/cable/layer1)
-	},
-/turf/open/space/basic,
+/obj/effect/spawner/structure/electrified_grille/layer1,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "pN" = (
 /obj/structure/cable/layer1,
@@ -1883,7 +1849,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "qp" = (
 /obj/effect/decal/cleanable/blood/splatter,
-/obj/effect/mine/shrapnel/sting,
+/obj/item/mine/shrapnel/sting,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/workstation)
 "qB" = (
@@ -1895,7 +1861,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toystorage)
 "qF" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/robot_debris/down,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris/down,
 /obj/item/ammo_casing/foam_dart{
 	pixel_x = 2
 	},
@@ -1939,10 +1905,10 @@
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "qR" = (
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/template_noop)
 "qY" = (
-/obj/item/tank/jetpack/oxygen/security{
+/obj/item/tank/jetpack/security{
 	name = "red jetpack (oxygen)"
 	},
 /obj/item/tank/internals/oxygen/red,
@@ -2023,7 +1989,6 @@
 	pixel_x = 5
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/structure/cable/layer1,
 /obj/machinery/cell_charger{
 	pixel_y = -7
 	},
@@ -2105,7 +2070,7 @@
 /obj/structure/table/reinforced/plastitaniumglass,
 /obj/effect/spawner/random/exotic/technology,
 /obj/effect/mapping_helpers/apc/syndicate_access,
-/obj/item/gun/energy/laser/carbine/cybersun,
+/obj/item/gun/energy/laser/cybersun,
 /obj/effect/mapping_helpers/apc/full_charge,
 /obj/machinery/power/apc/auto_name/directional/south{
 	cable_layer = 1
@@ -2151,14 +2116,11 @@
 /obj/structure/cable/layer1,
 /obj/structure/table/reinforced/plastitaniumglass,
 /obj/machinery/cell_charger,
-/obj/machinery/button/door{
-	pixel_y = 23;
-	pixel_x = 10;
-	id = "donk_office_peek";
-	name = "shutter button"
-	},
 /obj/item/stock_parts/power_store/cell/bluespace{
 	pixel_y = 2
+	},
+/obj/machinery/button/door/directional/north{
+	id = "donk_office_peek"
 	},
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
@@ -2234,7 +2196,7 @@
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
 "sT" = (
-/obj/effect/mine/shrapnel/sting,
+/obj/item/mine/shrapnel/sting,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/mineral/plastitanium,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
@@ -2355,14 +2317,13 @@
 "tW" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/fuel_pool,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "tZ" = (
 /obj/structure/lattice/catwalk,
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/cable/layer1,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
 "uj" = (
 /obj/machinery/atmospherics/components/unary/vent_pump/on{
@@ -2419,7 +2380,7 @@
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/lattice/catwalk,
 /obj/structure/cable/layer1,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
 "ve" = (
 /obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
@@ -2530,6 +2491,20 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
+"vP" = (
+/obj/structure/cable/multilayer,
+/obj/structure/cable/layer1,
+/obj/structure/safe/floor,
+/obj/item/sticker/syndicate/apc,
+/obj/item/grenade/empgrenade,
+/obj/item/book/granter/crafting_recipe/donk_secret_recipe,
+/obj/item/ai_module/law/core/full/cybersun,
+/obj/item/reagent_containers/condiment/donksauce,
+/mob/living/basic/cybersun_ai_core{
+	donk_ai_master = 1
+	},
+/turf/open/floor/plating/reinforced,
+/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "vY" = (
 /obj/structure/extinguisher_cabinet/directional/east,
 /obj/machinery/light/warm/directional/east,
@@ -2769,7 +2744,6 @@
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /obj/machinery/duct,
-/obj/structure/cable/layer1,
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
 	pipe_color = "#FF7B00";
@@ -2883,8 +2857,8 @@
 "yS" = (
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/lattice,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "yU" = (
 /obj/item/rack_parts{
 	pixel_y = 8;
@@ -2911,7 +2885,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toolstorage)
 "zg" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/oil,
+/obj/effect/decal/cleanable/blood/oil,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "zi" = (
@@ -2992,17 +2966,11 @@
 "zQ" = (
 /mob/living/basic/viscerator,
 /obj/effect/turf_decal/bot_red,
-/obj/machinery/button/door{
-	pixel_y = 23;
-	pixel_x = 8;
-	normaldoorcontrol = 1;
-	specialfunctions = 4;
-	id = "donk_aicore_door_bolts";
-	name = "Door Bolt Button";
-	skin = "-warning";
-	silicon_access_disabled = 1
-	},
 /obj/effect/decal/cleanable/dirt/dust,
+/obj/machinery/button/door/directional/north{
+	id = "donk_aicore_door_bolts"
+	},
+/obj/structure/sign/warning/directional/west,
 /turf/open/floor/circuit/red/off,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "Ab" = (
@@ -3048,10 +3016,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
 "At" = (
 /obj/structure/lattice/catwalk,
-/obj/effect/spawner/structure/electrified_grille{
-	spawn_list = list(/obj/structure/grille,/obj/structure/cable/layer1)
-	},
-/turf/open/space/basic,
+/obj/effect/spawner/structure/electrified_grille/layer1,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/corridor)
 "Au" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
@@ -3088,21 +3054,6 @@
 /obj/effect/mapping_helpers/airlock/access/all/syndicate/general,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
-"AQ" = (
-/obj/structure/frame/machine/secured,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/item/circuitboard/machine/vendor,
-/obj/machinery/duct,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
-	pipe_color = "#FF7B00";
-	color = "#FF7B00"
-	},
-/obj/machinery/camera/autoname/directional/south{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/catwalk_floor/iron_smooth,
-/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "AU" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
@@ -3143,8 +3094,8 @@
 "Bi" = (
 /obj/structure/lattice,
 /obj/effect/spawner/random/structure/grille,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "Bj" = (
 /obj/structure/rack,
 /obj/effect/spawner/random/medical/minor_healing,
@@ -3219,7 +3170,7 @@
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
 "BS" = (
-/mob/living/basic/cockroach,
+/obj/effect/mob_spawn/cockroach,
 /obj/effect/turf_decal/stripes/red/line{
 	dir = 8
 	},
@@ -3249,7 +3200,7 @@
 /obj/effect/spawner/random/structure/grille,
 /obj/structure/lattice/catwalk,
 /obj/structure/cable/layer1,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/workstation)
 "CF" = (
 /obj/structure/sink/directional/south,
@@ -3262,6 +3213,19 @@
 	},
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
+"CP" = (
+/obj/structure/cable/layer1,
+/obj/structure/sign/poster/contraband/syndicate_pistol/directional/west,
+/mob/living/basic/bot/secbot{
+	faction = list("Syndicate");
+	bot_access_flags = 4;
+	baton_type = /obj/item/melee/baton/security/cattleprod;
+	name = "\improper Syndicate Securitron";
+	desc = "A little security robot, reprogrammed by the syndicate. He looks downright surly.";
+	security_mode_flags = 11
+	},
+/turf/open/floor/carpet/donk,
+/area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
 "CR" = (
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/wood/large,
@@ -3285,7 +3249,8 @@
 	id = "donk_office_entrance_trap_alpha";
 	resets_self = 1;
 	donk_ai_slave = 1;
-	multiuse = 1
+	multiuse = 1;
+	dir = 1
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -3414,9 +3379,7 @@
 	id = "Donk_Trash_Chute"
 	},
 /obj/machinery/light/small/dim/directional/west,
-/obj/machinery/button/door{
-	pixel_y = 10;
-	pixel_x = -23;
+/obj/machinery/button/door/directional/west{
 	id = "donk_waste"
 	},
 /turf/open/floor/plating,
@@ -3462,10 +3425,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "EC" = (
 /obj/structure/lattice/catwalk,
-/obj/effect/spawner/structure/electrified_grille{
-	spawn_list = list(/obj/structure/grille,/obj/structure/cable/layer1)
-	},
-/turf/open/space/basic,
+/obj/effect/spawner/structure/electrified_grille/layer1,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/workstation)
 "EK" = (
 /obj/item/coin/plastic{
@@ -3585,7 +3546,7 @@
 /obj/effect/spawner/random/trash/crushed_can,
 /obj/structure/cable/layer1,
 /obj/effect/spawner/random/trash/food_packaging,
-/turf/open/space/basic,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "FI" = (
 /mob/living/basic/mouse/rat,
@@ -3647,7 +3608,6 @@
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
 "Ga" = (
-/obj/effect/spawner/random/entertainment/arcade,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /obj/machinery/duct,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
@@ -3656,8 +3616,10 @@
 	},
 /obj/machinery/button/door/invisible_tripwire{
 	id = "donk_refuel_window";
-	donk_ai_slave = 1
+	donk_ai_slave = 1;
+	dir = 1
 	},
+/obj/effect/spawner/random/entertainment/arcade,
 /turf/open/floor/catwalk_floor/iron_smooth,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "Ge" = (
@@ -3705,7 +3667,6 @@
 /obj/structure/cable/layer1,
 /obj/structure/sign/poster/contraband/revolver/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
 	pipe_color = "#FF7B00";
 	color = "#FF7B00"
@@ -3977,15 +3938,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "Im" = (
 /obj/effect/turf_decal/stripes/red/line,
-/obj/machinery/button/door{
-	pixel_y = -23;
-	pixel_x = -8;
-	normaldoorcontrol = 1;
-	specialfunctions = 4;
-	id = "donk_aicore_door_bolts";
-	name = "Door Bolt Button";
-	skin = "-warning";
-	silicon_access_disabled = 1
+/obj/machinery/button/door/directional/south{
+	id = "donk_aicore_door_bolts"
 	},
 /turf/open/floor/circuit/red/off,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
@@ -4018,6 +3972,19 @@
 	},
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
+"IE" = (
+/obj/structure/cable/layer1,
+/obj/machinery/vending/donksnack{
+	all_products_free = 0
+	},
+/obj/machinery/duct,
+/obj/machinery/camera/autoname/directional/west{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/catwalk_floor/iron_smooth,
+/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "IL" = (
 /obj/structure/cable/layer1,
 /obj/machinery/light/red/dim/directional/west,
@@ -4032,9 +3999,9 @@
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "IQ" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/robot_debris,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris,
 /mob/living/basic/mouse/rat,
-/obj/effect/decal/cleanable/oil/streak{
+/obj/effect/decal/cleanable/blood/splatter/oil{
 	pixel_y = -7
 	},
 /turf/open/floor/catwalk_floor/iron_dark,
@@ -4043,17 +4010,17 @@
 /obj/structure/closet/cardboard{
 	desc = "A typical example of the ubiquitous cardboard box. Handy if you want to store things. This box is labelled 'OUTLET 6013' and has the Donk Co. logo stamped on it."
 	},
-/obj/effect/decal/cleanable/oil/slippery,
+/obj/effect/decal/cleanable/blood/oil/slippery,
 /obj/item/trash/popcorn/salty,
-/obj/item/ammo_casing/shotgun/fletchette{
+/obj/item/ammo_casing/shotgun/flechette/donk{
 	pixel_x = 8;
 	pixel_y = 4
 	},
-/obj/item/ammo_casing/shotgun/fletchette{
+/obj/item/ammo_casing/shotgun/flechette/donk{
 	pixel_x = -2;
 	pixel_y = -7
 	},
-/obj/item/ammo_casing/shotgun/fletchette{
+/obj/item/ammo_casing/shotgun/flechette/donk{
 	pixel_x = -4;
 	pixel_y = 6
 	},
@@ -4075,7 +4042,8 @@
 	suicide_pact = 1;
 	suicide_pact_id = "donk_office_trap_shutters";
 	id = "donk_office_trap_shutters";
-	sync_doors = 0
+	sync_doors = 0;
+	dir = 4
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -4093,27 +4061,19 @@
 	pixel_y = -2;
 	pixel_x = -8
 	},
-/obj/structure/sinkframe{
-	pixel_x = 2
-	},
+/obj/item/wallframe/sinkframe,
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/maint)
+"Ju" = (
+/mob/living/basic/viscerator,
+/obj/effect/turf_decal/bot_red,
+/obj/structure/sign/warning/directional/east,
+/turf/open/floor/circuit/red/off,
+/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "Jw" = (
 /obj/effect/decal/cleanable/dirt,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
-"Jx" = (
-/obj/structure/cable/layer1,
-/obj/structure/frame/machine/secured,
-/obj/structure/sign/poster/ripped/directional/east,
-/obj/machinery/duct,
-/obj/item/shard,
-/obj/machinery/camera/autoname/directional/east{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/catwalk_floor/iron_smooth,
-/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "JE" = (
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer4{
 	dir = 4
@@ -4196,18 +4156,6 @@
 /obj/item/toy/gun,
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toystorage)
-"KH" = (
-/obj/structure/cable/layer1,
-/obj/machinery/vending/donksnack{
-	all_products_free = 0
-	},
-/obj/machinery/duct,
-/obj/machinery/camera/autoname/directional/west{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/catwalk_floor/iron_smooth,
-/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "KI" = (
 /obj/structure/grille/broken,
 /obj/effect/decal/cleanable/glass,
@@ -4226,22 +4174,19 @@
 /obj/machinery/light/small/directional/north,
 /obj/effect/mapping_helpers/airalarm/syndicate_access,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/machinery/button/door{
-	pixel_y = 25;
-	pixel_x = 12;
-	id = "donk_toilet"
-	},
-/obj/machinery/button/door{
-	pixel_y = 25;
-	pixel_x = -12;
-	id = "donk_toilet_window";
-	name = "window shutter button"
-	},
 /obj/machinery/airalarm/directional/south,
 /obj/effect/decal/cleanable/dirt,
 /obj/structure/toilet/secret{
 	secret_type = /obj/item/toy/plush/nukeplushie;
 	dir = 4
+	},
+/obj/machinery/button/door/directional/north{
+	pixel_x = -12;
+	id = "donk_toilet"
+	},
+/obj/machinery/button/door/directional/north{
+	pixel_x = 12;
+	id = "donk_toilet_window"
 	},
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/disposals)
@@ -4297,16 +4242,6 @@
 /obj/effect/spawner/random/medical/minor_healing,
 /turf/open/floor/catwalk_floor/iron_smooth,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
-"Lz" = (
-/obj/structure/cable/layer1,
-/obj/structure/table/reinforced/plastitaniumglass,
-/obj/item/ai_module/supplied/protect_station{
-	pixel_x = 2;
-	pixel_y = 5
-	},
-/obj/machinery/light/red/dim/directional/east,
-/turf/open/floor/catwalk_floor/iron_dark,
-/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "LC" = (
 /obj/structure/cable/layer1,
 /obj/machinery/door/firedoor,
@@ -4348,10 +4283,6 @@
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "LI" = (
-/obj/item/circuitboard/machine/vending/donksofttoyvendor{
-	pixel_y = -2;
-	pixel_x = -6
-	},
 /obj/effect/decal/cleanable/glass,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
@@ -4360,7 +4291,7 @@
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
 "LM" = (
-/obj/effect/decal/cleanable/robot_debris/up,
+/obj/effect/decal/cleanable/blood/gibs/robot_debris/up,
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/machinery/duct,
 /turf/open/floor/carpet/donk,
@@ -4460,13 +4391,6 @@
 /obj/item/card/id/away/donk,
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
-"Mr" = (
-/obj/machinery/camera/autoname/directional/west{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/wood,
-/area/ruin/space/has_grav/hauntedtradingpost/public)
 "Mu" = (
 /obj/effect/mapping_helpers/bombable_wall,
 /turf/closed/wall/r_wall,
@@ -4521,7 +4445,7 @@
 /turf/open/floor/catwalk_floor/iron_smooth,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "MR" = (
-/turf/closed/wall/r_wall/syndicate/nodiagonal{
+/turf/closed/wall/r_wall/plastitanium/syndicate/nodiagonal{
 	desc = "An ominous looking wall.";
 	name = "reinforced wall"
 	},
@@ -4563,6 +4487,7 @@
 	desc = "It's labelled STAFFROOM - EMPLOYEES ONLY"
 	},
 /obj/effect/mapping_helpers/airlock/access/all/syndicate/general,
+/obj/effect/decal/cleanable/fuel_pool,
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "Nt" = (
@@ -4584,11 +4509,8 @@
 /obj/item/stock_parts/capacitor/super{
 	pixel_y = 5
 	},
-/obj/machinery/button/door{
-	pixel_y = 23;
-	pixel_x = -10;
-	id = "donk_corridor_peek";
-	name = "shutter button"
+/obj/machinery/button/door/directional/north{
+	id = "donk_corridor_peek"
 	},
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
@@ -4600,6 +4522,16 @@
 /obj/structure/cable/layer1,
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/public)
+"NL" = (
+/obj/structure/cable/layer1,
+/obj/structure/table/reinforced/plastitaniumglass,
+/obj/item/ai_module/law/supplied/protect_station{
+	pixel_x = 2;
+	pixel_y = 5
+	},
+/obj/machinery/light/red/dim/directional/east,
+/turf/open/floor/catwalk_floor/iron_dark,
+/area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "NM" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/decal/cleanable/blood/splatter,
@@ -4611,8 +4543,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/public)
 "NS" = (
 /obj/structure/lattice,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "NY" = (
 /obj/structure/cable/layer1,
 /obj/machinery/vending/coffee{
@@ -4637,8 +4569,18 @@
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "Of" = (
 /obj/structure/cable/layer1,
-/obj/effect/decal/cleanable/fuel_pool,
 /obj/structure/reagent_dispensers/fueltank,
+/obj/structure/closet/crate/cardboard{
+	desc = "A fine example of the ubiquitous cardboard box. Handy if you want to store things. This box is labelled 'OUTLET 6013 - DECO' and has the Donk Co. logo stamped on it."
+	},
+/obj/effect/spawner/random/maintenance/no_decals/two,
+/obj/item/toy/snappop{
+	pixel_x = 5
+	},
+/obj/item/assembly/prox_sensor{
+	pixel_y = -3;
+	pixel_x = -6
+	},
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "Oh" = (
@@ -4790,7 +4732,8 @@
 	id = "donk_office_entrance_trap_beta";
 	resets_self = 1;
 	donk_ai_slave = 1;
-	multiuse = 1
+	multiuse = 1;
+	dir = 1
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -4876,8 +4819,7 @@
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/maint)
 "QA" = (
-/obj/structure/sign/warning,
-/obj/effect/spawner/structure/window/reinforced/plasma/plastitanium,
+/obj/structure/window/reinforced/plasma/plastitanium,
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/aicore)
 "QF" = (
@@ -5031,8 +4973,8 @@
 	shuttle_id = "whiteship_home";
 	width = 35
 	},
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "RI" = (
 /obj/structure/chair/sofa/left/brown{
 	dir = 1
@@ -5171,13 +5113,6 @@
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toystorage)
 "SX" = (
-/obj/machinery/button/door{
-	pixel_y = 24;
-	pixel_x = 9;
-	id = "donk_office_trap_shutters";
-	name = "shutter button";
-	sync_doors = 0
-	},
 /obj/machinery/button/door/selfdestructs{
 	normaldoorcontrol = 1;
 	id = "donk_door_bolts";
@@ -5186,6 +5121,10 @@
 	pixel_y = 24;
 	desc = "A button for unbolting doors throughout the facility.";
 	name = "door bolt override"
+	},
+/obj/machinery/button/door/directional/north{
+	id = "donk_office_trap_shutters";
+	pixel_x = 10
 	},
 /turf/open/floor/wood/large,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
@@ -5288,18 +5227,8 @@
 "TR" = (
 /obj/structure/sign/poster/ripped/directional/south,
 /obj/structure/cable/layer1,
-/obj/structure/closet/crate/cardboard{
-	desc = "A fine example of the ubiquitous cardboard box. Handy if you want to store things. This box is labelled 'OUTLET 6013 - DECO' and has the Donk Co. logo stamped on it."
-	},
-/obj/effect/spawner/random/maintenance/no_decals/two,
-/obj/item/toy/snappop{
-	pixel_x = 5
-	},
-/obj/item/assembly/prox_sensor{
-	pixel_y = -3;
-	pixel_x = -6
-	},
 /obj/effect/decal/cleanable/fuel_pool,
+/obj/structure/reagent_dispensers/fueltank,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "TT" = (
@@ -5308,8 +5237,8 @@
 	dir = 4;
 	name = "external vent"
 	},
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "TU" = (
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
@@ -5354,7 +5283,6 @@
 /obj/structure/cable/layer1,
 /obj/structure/sign/departments/custodian/directional/south,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
 	pipe_color = "#FF7B00";
 	color = "#FF7B00"
@@ -5405,7 +5333,7 @@
 	pixel_y = 8;
 	pixel_x = 14
 	},
-/obj/effect/decal/cleanable/oil/slippery{
+/obj/effect/decal/cleanable/blood/oil/slippery{
 	pixel_y = 6;
 	pixel_x = 6
 	},
@@ -5445,7 +5373,7 @@
 /area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
 "Vj" = (
 /obj/structure/table/wood,
-/obj/item/food/cornchips{
+/obj/item/food/chips/corn{
 	pixel_x = -6;
 	pixel_y = 10
 	},
@@ -5468,11 +5396,9 @@
 /area/ruin/space/has_grav/hauntedtradingpost/employees/breakroom)
 "Vl" = (
 /obj/structure/table/wood,
-/obj/item/toy/figure/wizard{
+/obj/item/toy/figure/wizard/special{
 	pixel_y = 9;
-	pixel_x = -4;
-	toysay = "CLANG!";
-	toysound = 'sound/effects/clang.ogg'
+	pixel_x = -4
 	},
 /obj/item/toy/figure/warden{
 	name = "\improper Knight action figure";
@@ -5495,7 +5421,6 @@
 	pixel_y = 12
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
-/obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
 	pipe_color = "#FF7B00";
 	color = "#FF7B00"
@@ -5519,7 +5444,7 @@
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees/workstation)
 "VA" = (
-/obj/effect/decal/cleanable/oil/streak,
+/obj/effect/decal/cleanable/blood/splatter/oil,
 /turf/open/floor/carpet/donk,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "VJ" = (
@@ -5531,6 +5456,22 @@
 	},
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
+"VN" = (
+/obj/structure/frame/machine/secured,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
+/obj/item/circuitboard/machine/vendor,
+/obj/machinery/duct,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden{
+	pipe_color = "#FF7B00";
+	color = "#FF7B00"
+	},
+/obj/machinery/camera/autoname/directional/south{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/catwalk_floor/iron_smooth,
+/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "VP" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/navbeacon{
@@ -5550,7 +5491,6 @@
 /obj/structure/cable/layer1,
 /obj/structure/rack,
 /obj/item/gun/ballistic/automatic/pistol/toy,
-/obj/effect/decal/cleanable/fuel_pool,
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/employees)
 "Wa" = (
@@ -5573,10 +5513,8 @@
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "Wf" = (
 /obj/structure/lattice/catwalk,
-/obj/effect/spawner/structure/electrified_grille{
-	spawn_list = list(/obj/structure/grille,/obj/structure/cable/layer1)
-	},
-/turf/open/space/basic,
+/obj/effect/spawner/structure/electrified_grille/layer1,
+/turf/template_noop,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
 "Wg" = (
 /obj/structure/rack,
@@ -5732,6 +5670,19 @@
 /obj/effect/spawner/random/bureaucracy/briefcase,
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/office/meetingroom)
+"Xq" = (
+/obj/structure/cable/layer1,
+/obj/structure/frame/machine/secured,
+/obj/structure/sign/poster/ripped/directional/east,
+/obj/machinery/duct,
+/obj/item/shard,
+/obj/machinery/camera/autoname/directional/east{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/catwalk_floor/iron_smooth,
+/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "Xu" = (
 /obj/item/ammo_casing/foam_dart{
 	pixel_x = 10;
@@ -5751,11 +5702,11 @@
 	pixel_y = 12;
 	pixel_x = -6
 	},
-/obj/item/food/dankpocket{
+/obj/item/food/donkpocket/dank{
 	pixel_x = -10
 	},
-/obj/item/food/dankpocket,
-/obj/item/food/dankpocket{
+/obj/item/food/donkpocket/dank,
+/obj/item/food/donkpocket/dank{
 	pixel_x = 10
 	},
 /obj/machinery/light/warm/directional/east,
@@ -5795,6 +5746,14 @@
 	},
 /turf/open/floor/carpet/orange,
 /area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
+"XF" = (
+/obj/machinery/camera/autoname/directional/east{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/wood,
+/area/ruin/space/has_grav/hauntedtradingpost/public)
 "XJ" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
 /obj/effect/decal/cleanable/wrapping,
@@ -5856,6 +5815,21 @@
 	},
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/hauntedtradingpost/office)
+"Yc" = (
+/obj/structure/cable/layer1,
+/obj/machinery/vending/sovietsoda{
+	all_products_free = 0
+	},
+/obj/structure/sign/poster/contraband/clown/directional/east,
+/obj/machinery/duct,
+/obj/effect/mapping_helpers/broken_machine,
+/obj/machinery/camera/autoname/directional/east{
+	camera_construction_state = 1;
+	camera_enabled = 0;
+	network = list("donk")
+	},
+/turf/open/floor/catwalk_floor/iron_smooth,
+/area/ruin/space/has_grav/hauntedtradingpost/public/corridor)
 "Ye" = (
 /obj/structure/cable/layer1,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer4,
@@ -6021,8 +5995,8 @@
 "Zu" = (
 /obj/structure/lattice,
 /obj/structure/grille/broken,
-/turf/open/space/basic,
-/area/space)
+/turf/template_noop,
+/area/space/nearstation)
 "ZI" = (
 /obj/machinery/atmospherics/components/unary/vent_pump/on{
 	dir = 4
@@ -6052,13 +6026,6 @@
 "ZU" = (
 /turf/open/floor/catwalk_floor/iron_dark,
 /area/ruin/space/has_grav/hauntedtradingpost/maint/toolstorage)
-"ZZ" = (
-/obj/machinery/camera/autoname/directional/east{
-	camera_construction_state = 1;
-	camera_enabled = 0
-	},
-/turf/open/floor/wood,
-/area/ruin/space/has_grav/hauntedtradingpost/public)
 
 (1,1,1) = {"
 qR
@@ -6440,7 +6407,7 @@ DR
 rI
 iW
 rg
-oJ
+gy
 ad
 zq
 lW
@@ -6539,12 +6506,12 @@ tl
 Kr
 Md
 oO
-bq
+Yc
 UW
 LC
 Yg
 ip
-Jx
+Xq
 NY
 gn
 gv
@@ -6631,7 +6598,7 @@ db
 ix
 nG
 LO
-Mr
+oE
 uT
 dt
 UO
@@ -6702,7 +6669,7 @@ jk
 je
 Nw
 Ii
-ve
+ht
 QA
 lA
 nE
@@ -6763,7 +6730,7 @@ tl
 Ht
 uZ
 eE
-mh
+Ip
 He
 TY
 RX
@@ -6797,7 +6764,7 @@ iv
 iv
 ot
 XW
-pb
+vP
 MR
 tl
 YR
@@ -6818,7 +6785,7 @@ uZ
 Vm
 bC
 OP
-AQ
+VN
 yi
 Qy
 kx
@@ -6838,7 +6805,7 @@ BE
 yb
 Im
 MR
-kl
+Ju
 Gk
 iv
 PX
@@ -6882,7 +6849,7 @@ pX
 je
 Nw
 AB
-ve
+MR
 QA
 kl
 nE
@@ -7023,7 +6990,7 @@ je
 Nw
 Db
 ca
-hf
+CP
 JX
 co
 nZ
@@ -7036,7 +7003,7 @@ iC
 Ry
 sN
 dD
-ZZ
+XF
 dD
 HR
 rN
@@ -7059,7 +7026,7 @@ hV
 vx
 tm
 Gg
-Lz
+NL
 bu
 cv
 gb
@@ -7129,7 +7096,7 @@ Pk
 LD
 Yg
 Wu
-KH
+IE
 lT
 pg
 gv

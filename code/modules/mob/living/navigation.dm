@@ -1,6 +1,8 @@
 #define MAX_NAVIGATE_RANGE 125
 
 /mob/living
+	/// Are we currently pathfinding for the navigate verb?
+	var/navigating = FALSE
 	/// Cooldown of the navigate() verb.
 	COOLDOWN_DECLARE(navigate_cooldown)
 
@@ -8,15 +10,16 @@
 	/// Images of the path created by navigate().
 	var/list/navigation_images = list()
 
-/mob/living/verb/navigate()
-	set name = "Navigate"
-	set category = "IC"
+GAME_VERB_HIDDEN(/mob/living, navigate, "Navigate")
 
 	if(incapacitated)
 		return
 	if(length(client.navigation_images))
 		addtimer(CALLBACK(src, PROC_REF(cut_navigation)), world.tick_lag)
 		balloon_alert(src, "navigation path removed")
+		return
+	if(navigating)
+		balloon_alert(src, "busy navigating!")
 		return
 	if(!COOLDOWN_FINISHED(src, navigate_cooldown))
 		balloon_alert(src, "navigation on cooldown!")
@@ -25,49 +28,69 @@
 
 /mob/living/proc/create_navigation()
 	var/list/destination_list = list()
-	for(var/atom/destination in GLOB.navigate_destinations)
-		if(!isatom(destination) || destination.z != z || get_dist(destination, src) > MAX_NAVIGATE_RANGE)
+	for(var/atom/destination as anything in GLOB.navigate_destinations)
+		if(max(abs(destination.x - x), abs(destination.y - y)) > MAX_NAVIGATE_RANGE)
 			continue
 		var/destination_name = GLOB.navigate_destinations[destination]
+		var/list/source_layer = SSnavmap.z_to_nav_layer[z]
+		var/list/destination_layer = SSnavmap.z_to_nav_layer[destination.z]
+		if(source_layer && destination_layer && source_layer["group"] == destination_layer["group"] && source_layer["layer"] != destination_layer["layer"])
+			destination_name += (destination_layer["layer"] > source_layer["layer"] ? " (Above)" : " (Below)")
+
 		destination_list[destination_name] = destination
 
-	if(!is_reserved_level(z)) //don't let us path to nearest staircase or ladder on shuttles in transit
-		if(z > 1)
-			destination_list["Nearest Way Down"] = DOWN
-		if(z < world.maxz)
-			destination_list["Nearest Way Up"] = UP
+	var/can_go_down = SSmapping.level_trait(z, ZTRAIT_DOWN)
+	var/can_go_up = SSmapping.level_trait(z, ZTRAIT_UP)
+	if(can_go_down)
+		destination_list["Nearest Way Down"] = DOWN
+	if(can_go_up)
+		destination_list["Nearest Way Up"] = UP
 
 	if(!length(destination_list))
 		balloon_alert(src, "no navigation signals!")
 		return
 
 	var/platform_code = tgui_input_list(src, "Select a location", "Navigate", sort_list(destination_list))
-	var/navigate_target = destination_list[platform_code]
+	var/atom/navigate_target = destination_list[platform_code]
+	create_navigation_line(navigate_target)
 
-	if(isnull(navigate_target))
+/mob/living/proc/create_navigation_line(atom/navigate_target)
+	if(isnull(navigate_target) || incapacitated)
 		return
-	if(incapacitated)
-		return
-	COOLDOWN_START(src, navigate_cooldown, 15 SECONDS)
 
+	cut_navigation()
+
+	COOLDOWN_START(src, navigate_cooldown, 2 SECONDS)
 	if(navigate_target == UP || navigate_target == DOWN)
-		var/new_target = find_nearest_stair_or_ladder(navigate_target)
+		var/direction_name = navigate_target == UP ? "up" : "down"
+		var/nav_dir = navigate_target
+		var/atom/new_target = find_nearest_stair_or_ladder(nav_dir)
 
 		if(!new_target)
-			balloon_alert(src, "can't find ladder or staircase going [navigate_target == UP ? "up" : "down"]!")
+			balloon_alert(src, "can't find ladder or staircase going [direction_name]!")
 			return
 
 		navigate_target = new_target
 
 	if(!isatom(navigate_target))
-		stack_trace("Navigate target ([navigate_target]) is not an atom, somehow.")
-		return
+		CRASH("Navigate target ([navigate_target]) is not an atom, somehow.")
 
-	var/list/path = get_path_to(src, navigate_target, MAX_NAVIGATE_RANGE, mintargetdist = 1, access = get_access(), skip_first = FALSE)
+	navigating = TRUE
+	var/list/datum/callback/await = list(CALLBACK(src, PROC_REF(finish_navigation)))
+	if(!SSpathfinder.pathfind(src, navigate_target, MAX_NAVIGATE_RANGE, mintargetdist = 0, access = get_access(), skip_first = FALSE, diagonal_handling = DIAGONAL_REMOVE_CLUNKY, on_finish = await, allow_multiz = TRUE, max_path_cost = MAX_NAVIGATE_RANGE * 10 * 5, allow_nav_links = TRUE, nav_cost_modifiers = alist(NAV_COST_MAINTENANCE = 5)))
+		// An unreachable multi-z search invokes the callback before returning FALSE.
+		// Avoid reporting two failures in that case.
+		if(navigating)
+			navigating = FALSE
+			balloon_alert(src, "failed to begin navigation!")
+
+/mob/living/proc/finish_navigation(list/path, list/actions)
+	navigating = FALSE
+	if(!client)
+		return
 	if(!length(path))
 		balloon_alert(src, "no valid path with current access!")
 		return
-	path |= get_turf(navigate_target)
 	for(var/i in 1 to length(path))
 		var/turf/current_turf = path[i]
 		var/image/path_image = image(icon = 'icons/effects/navigation.dmi', layer = HIGH_PIPE_LAYER, loc = current_turf)
@@ -86,7 +109,12 @@
 			if(dir_1 > dir_2)
 				dir_1 = dir_2
 				dir_2 = REVERSE_DIR(angle2dir(get_angle(path[i+1], current_turf)))
-		path_image.icon_state = "[dir_1]-[dir_2]"
+		var/action = actions?[i]
+		if(action == UP || action == DOWN || (action && action < 0))
+			path_image.icon_state = "0-0"
+			path_image.color = action == UP ? COLOR_GREEN : (action == DOWN ? COLOR_ORANGE : COLOR_YELLOW)
+		else
+			path_image.icon_state = "[dir_1]-[dir_2]"
 		client.images += path_image
 		client.navigation_images += path_image
 		animate(path_image, 0.5 SECONDS, alpha = 150)
@@ -104,10 +132,13 @@
 
 /mob/living/proc/cut_navigation()
 	SIGNAL_HANDLER
+	if(!length(client.navigation_images))
+		return
+
 	for(var/image/navigation_path in client.navigation_images)
 		client.images -= navigation_path
 	client.navigation_images.Cut()
-	UnregisterSignal(src, COMSIG_LIVING_DEATH)
+	UnregisterSignal(src, list(COMSIG_LIVING_DEATH, COMSIG_MOVABLE_Z_CHANGED))
 
 /**
  * Finds nearest ladder or staircase either up or down.
@@ -139,10 +170,10 @@
 	for(var/obj/structure/stairs/stairs_bro in GLOB.stairs)
 		if(direction == UP && stairs_bro.z != z) //if we're going up, we need to find stairs on our z level
 			continue
-		if(direction == DOWN && stairs_bro.z != z - 1) //if we're going down, we need to find stairs on the z level beneath us
+		if(direction == DOWN && get_step_multiz(stairs_bro, UP)?.z != z) //if we're going down, target the upper endpoint of stairs below us
 			continue
 		if(!target)
-			target = stairs_bro.z == z ? stairs_bro : get_step_multiz(stairs_bro, UP) //if the stairs aren't on our z level, get the turf above them (on our zlevel) to path to instead
+			target = stairs_bro.z == z ? stairs_bro : get_step_multiz(stairs_bro, UP)
 			continue
 		if(get_dist_euclidean(stairs_bro, src) > get_dist_euclidean(target, src))
 			continue

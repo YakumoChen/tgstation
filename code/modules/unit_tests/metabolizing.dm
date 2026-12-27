@@ -6,13 +6,13 @@
 	var/list/blacklisted_reagents = list(
 		/datum/reagent/eigenstate, //Creates clones after a delay which get into other tests
 	)
-	var/list/reagents_to_check = subtypesof(/datum/reagent) - blacklisted_reagents - GLOB.fake_reagent_blacklist
+	var/list/reagents_to_check = valid_subtypesof(/datum/reagent) - blacklisted_reagents
 	for (var/reagent_type in reagents_to_check)
 		test_reagent(human, reagent_type)
 
 /datum/unit_test/metabolization/proc/test_reagent(mob/living/carbon/C, reagent_type)
 	C.reagents.add_reagent(reagent_type, 10)
-	C.reagents.metabolize(C, SSMOBS_DT, 0, can_overdose = TRUE)
+	C.reagents.metabolize(C, SSMOBS_DT, can_overdose = TRUE)
 	C.reagents.clear_reagents()
 
 /datum/unit_test/metabolization/Destroy()
@@ -23,12 +23,13 @@
 	SSmobs.pause()
 
 	var/mob/living/carbon/human/user = allocate(/mob/living/carbon/human/consistent)
-	var/obj/item/reagent_containers/pill/pill = allocate(/obj/item/reagent_containers/pill)
+	var/obj/item/reagent_containers/applicator/pill/pill = allocate(/obj/item/reagent_containers/applicator/pill)
 	var/datum/reagent/drug/methamphetamine/meth = /datum/reagent/drug/methamphetamine
 
 	// Give them enough meth to be consumed in 2 metabolizations
 	pill.reagents.add_reagent(meth, 1.9 * initial(meth.metabolization_rate) * SSMOBS_DT)
-	pill.attack(user, user)
+	pill.layers_remaining = 0
+	pill.interact_with_atom(user, user)
 
 	user.Life(SSMOBS_DT)
 
@@ -63,8 +64,8 @@
 	pill_syringe_mind.active = TRUE
 	pill_syringe_mind.transfer_to(pill_syringe_user)
 
-	var/obj/item/reagent_containers/pill/pill = allocate(/obj/item/reagent_containers/pill)
-	var/obj/item/reagent_containers/pill/pill_two = allocate(/obj/item/reagent_containers/pill)
+	var/obj/item/reagent_containers/applicator/pill/pill = allocate(/obj/item/reagent_containers/applicator/pill)
+	var/obj/item/reagent_containers/applicator/pill/pill_two = allocate(/obj/item/reagent_containers/applicator/pill)
 
 	var/obj/item/reagent_containers/syringe/syringe = allocate(/obj/item/reagent_containers/syringe)
 
@@ -77,10 +78,11 @@
 
 	// Let's start with stomach metabolism
 	pill.reagents.add_reagent(meth.type, 5)
-	pill.attack(pill_user, pill_user)
+	pill.layers_remaining = 0
+	pill.interact_with_atom(pill_user, pill_user)
 
 	// Set the metabolism efficiency to 1.0 so it transfers all reagents to the body in one go.
-	var/obj/item/organ/internal/stomach/pill_belly = pill_user.get_organ_slot(ORGAN_SLOT_STOMACH)
+	var/obj/item/organ/stomach/pill_belly = pill_user.get_organ_slot(ORGAN_SLOT_STOMACH)
 	pill_belly.metabolism_efficiency = 1
 
 	pill_user.Life()
@@ -105,7 +107,8 @@
 
 	// One half pill
 	pill_two.reagents.add_reagent(meth.type, (5 * 0.5) + 1)
-	pill_two.attack(pill_syringe_user, pill_syringe_user)
+	pill_two.layers_remaining = 0
+	pill_two.interact_with_atom(pill_syringe_user, pill_syringe_user)
 	syringe.melee_attack_chain(pill_syringe_user, pill_syringe_user)
 
 	// Set the metabolism efficiency to 1.0 so it transfers all reagents to the body in one go.
@@ -119,3 +122,20 @@
 /datum/unit_test/addictions/Destroy()
 	SSmobs.ignite()
 	return ..()
+
+/datum/unit_test/metabolizing_without_liver
+
+/datum/unit_test/metabolizing_without_liver/Run()
+	var/mob/living/carbon/human/consistent/dummy = EASY_ALLOCATE()
+	dummy.adjust_organ_loss(ORGAN_SLOT_LIVER, INFINITY)
+	dummy.reagents.add_reagent(/datum/reagent/medicine/c2/libital, 10)
+	var/obj/item/organ/liver/liver = dummy.get_organ_slot(ORGAN_SLOT_LIVER)
+	liver.on_life(SSMOBS_DT)
+	var/datum/reagent/medicine/c2/libital/the_reagent = locate() in dummy.reagents.reagent_list
+	TEST_ASSERT_NOTNULL(the_reagent, "Reagent was not found in the dummy's reagents after metabolization")
+	TEST_ASSERT_EQUAL(10, the_reagent.volume, "Reagent volume was altered despite liver failure")
+	TEST_ASSERT(!the_reagent.metabolizing, "Reagent was metabolized despite liver failure")
+	the_reagent.self_consuming = TRUE
+	liver.on_life(SSMOBS_DT)
+	TEST_ASSERT_NOTEQUAL(10, the_reagent.volume, "Reagent volume was not altered despite being self-consuming")
+	TEST_ASSERT(the_reagent.metabolizing, "Reagent was not metabolizing despite being self-consuming")

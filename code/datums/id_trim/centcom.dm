@@ -23,6 +23,8 @@
 	department_color = COLOR_CENTCOM_BLUE
 	subdepartment_color = COLOR_SERVICE_LIME
 	big_pointer = FALSE
+	honorifics = list("Custodian")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
 
 /// Trim for Centcom Thunderdome Overseers.
 /datum/id_trim/centcom/thunderdome_overseer
@@ -33,17 +35,23 @@
 /datum/id_trim/centcom/official
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_LIVING, ACCESS_WEAPONS)
 	assignment = JOB_CENTCOM_OFFICIAL
+	honorifics = list("Inspector")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for Centcom Interns.
 /datum/id_trim/centcom/intern
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_LIVING, ACCESS_WEAPONS)
 	assignment = "CentCom Intern"
 	big_pointer = FALSE
+	honorifics = list("Intern")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
 
 /// Trim for Centcom Head Interns. Different assignment, common station access added on.
 /datum/id_trim/centcom/intern/head
 	assignment = "CentCom Head Intern"
 	big_pointer = TRUE
+	honorifics = list("Head Intern")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
 
 /datum/id_trim/centcom/intern/head/New()
 	. = ..()
@@ -66,6 +74,8 @@
 /datum/id_trim/centcom/medical_officer
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_LIVING, ACCESS_CENT_MEDICAL)
 	assignment = JOB_CENTCOM_MEDICAL_DOCTOR
+	honorifics = list("Doctor", "Dr.")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
 
 /// Trim for Centcom Research Officers.
 /datum/id_trim/centcom/research_officer
@@ -94,42 +104,57 @@
 /// Trim for Centcom Commanders. All Centcom and Station Access.
 /datum/id_trim/centcom/commander
 	assignment = JOB_CENTCOM_COMMANDER
+	honorifics = list("Commander", "CMDR.")
+	honorific_positions = HONORIFIC_POSITION_FIRST_FULL | HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/commander/New()
 	. = ..()
 
 	access = SSid_access.get_region_access_list(list(REGION_CENTCOM, REGION_ALL_STATION))
 
-/// Trim for Deathsquad officers. All Centcom and Station Access.
+/// Trim for Deathsquad officers. All Centcom and Station Access. No centcom captain's access
 /datum/id_trim/centcom/deathsquad
 	assignment = JOB_ERT_DEATHSQUAD
 	trim_state = "trim_deathcommando"
 	sechud_icon_state = SECHUD_DEATH_COMMANDO
+	honorifics = list("Trooper")
+	honorific_positions = HONORIFIC_POSITION_FIRST_FULL | HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/deathsquad/New()
 	. = ..()
 
-	access = SSid_access.get_region_access_list(list(REGION_CENTCOM, REGION_ALL_STATION))
+	access = (SSid_access.get_region_access_list(list(REGION_CENTCOM)) - ACCESS_CENT_CAPTAIN) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)))
+
+/datum/id_trim/centcom/deathsquad/officer
+	honorifics = list("Officer")
 
 /// Trim for generic ERT interns. No universal ID card changing access.
 /datum/id_trim/centcom/ert
 	assignment = "Emergency Response Team Intern"
+	honorifics = list("Intern")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/ert/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
 
-/// Trim for ERT Commanders. All station and centcom access.
+/// Trim for ERT Commanders. All station and centcom access. No centcom captain's access
 /datum/id_trim/centcom/ert/commander
 	assignment = JOB_ERT_COMMANDER
 	trim_state = "trim_ert_commander"
 	sechud_icon_state = SECHUD_EMERGENCY_RESPONSE_TEAM_COMMANDER
+	honorifics = list("Commander")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/ert/commander/New()
 	. = ..()
 
-	access = SSid_access.get_region_access_list(list(REGION_CENTCOM, REGION_ALL_STATION))
+	access = (SSid_access.get_region_access_list(list(REGION_CENTCOM)) - ACCESS_CENT_CAPTAIN) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)))
+
+/datum/id_trim/centcom/ert/commander/party
+	honorifics = list("Party Coordinator")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for generic ERT seccies. No universal ID card changing access.
 /datum/id_trim/centcom/ert/security
@@ -138,11 +163,17 @@
 	subdepartment_color = COLOR_SECURITY_RED
 	sechud_icon_state = SECHUD_SECURITY_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Officer")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/ert/security/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_SPECOPS, ACCESS_CENT_LIVING) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
+
+/datum/id_trim/centcom/ert/security/party
+	honorifics = list("Party Bouncer")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for generic ERT engineers. No universal ID card changing access.
 /datum/id_trim/centcom/ert/engineer
@@ -151,11 +182,17 @@
 	subdepartment_color = COLOR_ENGINEERING_ORANGE
 	sechud_icon_state = SECHUD_ENGINEERING_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Engineer")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/ert/engineer/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_SPECOPS, ACCESS_CENT_LIVING, ACCESS_CENT_STORAGE) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
+
+/datum/id_trim/centcom/ert/engineer/party
+	honorifics = list("Party Constructor")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for generic ERT medics. No universal ID card changing access.
 /datum/id_trim/centcom/ert/medical
@@ -164,11 +201,22 @@
 	subdepartment_color = COLOR_MEDICAL_BLUE
 	sechud_icon_state = SECHUD_MEDICAL_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Medical Officer")
+	honorific_positions = HONORIFIC_POSITION_LAST
+
 
 /datum/id_trim/centcom/ert/medical/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_SPECOPS, ACCESS_CENT_MEDICAL, ACCESS_CENT_LIVING) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
+
+/datum/id_trim/centcom/ert/medical/chiefemt
+	honorifics = list("Chief EMT")
+	honorific_positions = HONORIFIC_POSITION_LAST
+
+/datum/id_trim/centcom/ert/medical/emt
+	honorifics = list("EMT")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for generic ERT chaplains. No universal ID card changing access.
 /datum/id_trim/centcom/ert/chaplain
@@ -177,6 +225,9 @@
 	subdepartment_color = COLOR_SERVICE_LIME
 	sechud_icon_state = SECHUD_RELIGIOUS_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Chaplain")
+	honorific_positions = HONORIFIC_POSITION_LAST
+
 
 /datum/id_trim/centcom/ert/chaplain/New()
 	. = ..()
@@ -190,11 +241,18 @@
 	subdepartment_color = COLOR_SERVICE_LIME
 	sechud_icon_state = SECHUD_JANITORIAL_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Heavy Duty Janitor")
+	honorific_positions = HONORIFIC_POSITION_LAST
+
 
 /datum/id_trim/centcom/ert/janitor/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_LIVING) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
+
+/datum/id_trim/centcom/ert/janitor/party
+	honorifics = list("Party Cleaning Service")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /// Trim for generic ERT clowns. No universal ID card changing access.
 /datum/id_trim/centcom/ert/clown
@@ -203,16 +261,26 @@
 	subdepartment_color = COLOR_MAGENTA
 	sechud_icon_state = SECHUD_ENTERTAINMENT_RESPONSE_OFFICER
 	big_pointer = FALSE
+	honorifics = list("Clown")
+	honorific_positions = HONORIFIC_POSITION_LAST
 
 /datum/id_trim/centcom/ert/clown/New()
 	. = ..()
 
 	access = list(ACCESS_CENT_GENERAL, ACCESS_CENT_LIVING) | (SSid_access.get_region_access_list(list(REGION_ALL_STATION)) - ACCESS_CHANGE_IDS)
 
+/datum/id_trim/centcom/ert/clown/party
+	honorifics = list("Party Comedian")
+	honorific_positions = HONORIFIC_POSITION_LAST
+
 /datum/id_trim/centcom/ert/militia
 	assignment = "Frontier Militia"
 	big_pointer = FALSE
+	honorifics = list("Minuteman")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
 
 /datum/id_trim/centcom/ert/militia/general
 	assignment = "Frontier Militia General"
 	big_pointer = TRUE
+	honorifics = list("Minuteman General", "General")
+	honorific_positions = HONORIFIC_POSITION_LAST | HONORIFIC_POSITION_NONE
